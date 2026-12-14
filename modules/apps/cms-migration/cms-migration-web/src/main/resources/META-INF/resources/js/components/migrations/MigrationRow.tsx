@@ -4,17 +4,14 @@
  */
 
 import ClayAlert from '@clayui/alert';
-import ClayButton from '@clayui/button';
-import ClayIcon from '@clayui/icon';
 import ClayLabel from '@clayui/label';
 import ClayLayout from '@clayui/layout';
-import ClayLoadingIndicator from '@clayui/loading-indicator';
-import {openToast} from 'frontend-js-components-web';
-import {escapeHTML, fetch, navigate, sub} from 'frontend-js-web';
-import React, {useState} from 'react';
+import {sub} from 'frontend-js-web';
+import React from 'react';
 
 import {IMigration} from '../../types/Migration';
 import MigrationCounts from './MigrationCounts';
+import MigrationLogsButton from './MigrationLogsButton';
 import MigrationMessages from './MigrationMessages';
 import MigrationProgress from './MigrationProgress';
 import URLMappings from './url_mappings/URLMappings';
@@ -44,34 +41,6 @@ function MigrationRow({migration, numberFormat}: IProps) {
 		urlMappings,
 		warnings,
 	} = migration;
-
-	const [opening, setOpening] = useState(false);
-
-	const openLogs = async (url: string) => {
-		setOpening(true);
-
-		try {
-			const response = await fetch(url, {method: 'POST'});
-
-			const {error, folderURL} = await response.json();
-
-			if (folderURL) {
-				navigate(folderURL);
-
-				return;
-			}
-
-			openToast({message: escapeHTML(error), type: 'danger'});
-		}
-		catch {
-			openToast({
-				message: Liferay.Language.get('an-unexpected-error-occurred'),
-				type: 'danger',
-			});
-		}
-
-		setOpening(false);
-	};
 
 	return (
 		<div className="border-bottom cms-migration-row mb-3 pb-3">
@@ -110,28 +79,10 @@ function MigrationRow({migration, numberFormat}: IProps) {
 
 				{openLogsURL && (
 					<ClayLayout.ContentCol>
-						<ClayButton
-							disabled={opening}
-							displayType="secondary"
-							onClick={() => openLogs(openLogsURL)}
-							size="sm"
-						>
-							<span className="inline-item inline-item-before">
-								{opening ? (
-									<ClayLoadingIndicator
-										data-testid="loading-animation"
-										displayType="secondary"
-										size="sm"
-									/>
-								) : (
-									<ClayIcon symbol="document-default" />
-								)}
-							</span>
-
-							{Liferay.Language.get('open-logs')}
-
-							<span className="sr-only">{` ${name}`}</span>
-						</ClayButton>
+						<MigrationLogsButton
+							name={name}
+							openLogsURL={openLogsURL}
+						/>
 					</ClayLayout.ContentCol>
 				)}
 			</ClayLayout.ContentRow>
