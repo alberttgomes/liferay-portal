@@ -279,7 +279,8 @@ public class ObjectDefinitionMigrator {
 		throws PortalException {
 
 		List<ObjectField> objectFields = new ArrayList<>(
-			_getSystemObjectFields());
+			_getSystemObjectFields(
+				ObjectFieldConstants.BUSINESS_TYPE_LONG_TEXT));
 
 		objectFields.add(
 			_createObjectField(
@@ -331,7 +332,8 @@ public class ObjectDefinitionMigrator {
 		}
 
 		List<ObjectField> objectFields = new ArrayList<>(
-			_getSystemObjectFields());
+			_getSystemObjectFields(
+				ObjectFieldConstants.BUSINESS_TYPE_RICH_TEXT));
 
 		DDMForm ddmForm = ddmStructure.getFullHierarchyDDMForm();
 
@@ -404,7 +406,8 @@ public class ObjectDefinitionMigrator {
 		}
 
 		List<ObjectField> objectFields = new ArrayList<>(
-			_getSystemObjectFields());
+			_getSystemObjectFields(
+				ObjectFieldConstants.BUSINESS_TYPE_LONG_TEXT));
 
 		objectFields.add(
 			_createAttachmentObjectField(
@@ -1199,14 +1202,15 @@ public class ObjectDefinitionMigrator {
 			"group" + objectFieldName);
 	}
 
-	private List<ObjectField> _getSystemObjectFields() {
+	private List<ObjectField> _getSystemObjectFields(
+		String descriptionBusinessType) {
+
 		return ListUtil.fromArray(
 			_createObjectField(
 				ObjectFieldConstants.BUSINESS_TYPE_TEXT, _getLabelMap("title"),
 				true, CMSMigrationConstants.OBJECT_FIELD_NAME_TITLE, true),
 			_createObjectField(
-				ObjectFieldConstants.BUSINESS_TYPE_LONG_TEXT,
-				_getLabelMap("description"), true,
+				descriptionBusinessType, _getLabelMap("description"), true,
 				CMSMigrationConstants.OBJECT_FIELD_NAME_DESCRIPTION, false),
 			_createAttachmentObjectField(
 				ObjectFieldSettingConstants.
