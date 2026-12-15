@@ -7,6 +7,7 @@ package com.liferay.cms.migration.web.internal.migration.reference;
 
 import com.liferay.petra.string.StringBundler;
 import com.liferay.portal.kernel.util.HashMapBuilder;
+import com.liferay.portal.kernel.util.StringUtil;
 import com.liferay.portal.test.rule.LiferayUnitTestRule;
 
 import java.util.Collections;
@@ -136,6 +137,46 @@ public class JournalArticleTagRewriterTest {
 			_journalArticleTagRewriter.setTemplateEntryIds(
 				Collections.emptyMap(), result.getScript(),
 				Collections.emptyMap()));
+	}
+
+	@Test
+	public void testRewriteWhenSquareBracketSyntaxIsUsed() {
+		JournalArticleTagRewriter.Result result =
+			_journalArticleTagRewriter.rewrite(
+				StringBundler.concat(
+					"[#list collectionObjectList as item]",
+					"[@liferay_journal[\"journal-article\"]\n\tarticleId=",
+					"item.getArticleId()\n\tgroupId=item.getGroupId()\n\t",
+					"ddmTemplateKey=\"KEY\"\n/][/#list]"));
+
+		Assert.assertFalse(result.isDefaultTemplate());
+
+		String script = StringBundler.concat(
+			"[#assign cmsMigrationTemplateEntryIds = {\"KEY\": \"2\"} /]\n",
+			"[#list collectionObjectList as item][#if (",
+			"cmsMigrationTemplateEntryIds[\"KEY\"])??]",
+			"[@liferay_info[\"info-list-basic-list\"] infoListObjects=[item] ",
+			_ATTRIBUTES, "templateKey=cmsMigrationTemplateEntryIds[\"KEY\"] /]",
+			"[/#if][/#list]");
+
+		Assert.assertEquals(
+			script,
+			_journalArticleTagRewriter.setTemplateEntryIds(
+				Collections.emptyMap(), result.getScript(),
+				HashMapBuilder.put(
+					"KEY", 2L
+				).build()));
+		Assert.assertEquals(
+			StringUtil.replace(script, "\"2\"", "\"3\""),
+			_journalArticleTagRewriter.setTemplateEntryIds(
+				Collections.emptyMap(), script,
+				HashMapBuilder.put(
+					"KEY", 3L
+				).build()));
+
+		result = _journalArticleTagRewriter.rewrite(script);
+
+		Assert.assertEquals(script, result.getScript());
 	}
 
 	@Test
