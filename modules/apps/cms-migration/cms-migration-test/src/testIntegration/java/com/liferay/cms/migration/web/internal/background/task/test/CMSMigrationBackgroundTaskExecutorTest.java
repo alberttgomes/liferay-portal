@@ -760,6 +760,15 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 		FileEntry attachmentFileEntry = _getAttachmentFileEntry(fileEntry);
 
 		Assert.assertEquals(description, attachmentFileEntry.getDescription());
+
+		ObjectEntry objectEntry = _getObjectEntry(fileEntry);
+
+		ObjectField objectField = _objectFieldLocalService.getObjectField(
+			objectEntry.getObjectDefinitionId(), "description");
+
+		Assert.assertEquals(
+			ObjectFieldConstants.BUSINESS_TYPE_LONG_TEXT,
+			objectField.getBusinessType());
 	}
 
 	@Test
@@ -860,6 +869,61 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 		Assert.assertFalse(content, content.contains(fileEntryIdAttribute));
 		Assert.assertFalse(content, content.contains(friendlyURL));
 		Assert.assertFalse(content, content.contains(uuidURL));
+	}
+
+	@Test
+	public void testExecuteWithFileEntryLinkedFromJournalArticleDescription()
+		throws Exception {
+
+		FileEntry fileEntry = _addFileEntry(StringPool.BLANK);
+
+		String uuidURL = StringBundler.concat(
+			"/documents/", fileEntry.getGroupId(), "/", fileEntry.getFolderId(),
+			"/", fileEntry.getTitle(), "/", fileEntry.getUuid());
+
+		Locale locale = LocaleUtil.getSiteDefault();
+
+		JournalArticle journalArticle = JournalTestUtil.addArticle(
+			_group.getGroupId(),
+			JournalFolderConstants.DEFAULT_PARENT_FOLDER_ID,
+			JournalArticleConstants.CLASS_NAME_ID_DEFAULT,
+			HashMapBuilder.put(
+				locale, RandomTestUtil.randomString()
+			).build(),
+			HashMapBuilder.put(
+				locale,
+				StringBundler.concat(
+					"<p><a href=\"", uuidURL, "\">",
+					RandomTestUtil.randomString(), "</a></p>")
+			).build(),
+			HashMapBuilder.put(
+				locale, RandomTestUtil.randomString()
+			).build(),
+			locale, false, true,
+			ServiceContextTestUtil.getServiceContext(_group.getGroupId()));
+
+		_assertSuccessful(_execute(_group.getGroupId(), false));
+
+		ObjectEntry objectEntry = _getObjectEntry(journalArticle);
+
+		Map<String, Serializable> values = objectEntry.getValues();
+
+		Map<String, String> descriptionMap = (Map<String, String>)values.get(
+			"description_i18n");
+
+		String description = descriptionMap.get(
+			LocaleUtil.toLanguageId(locale));
+
+		FileEntry attachmentFileEntry = _getAttachmentFileEntry(fileEntry);
+
+		Assert.assertTrue(
+			description,
+			description.contains(
+				_dlURLHelper.getPreviewURL(
+					attachmentFileEntry, attachmentFileEntry.getFileVersion(),
+					null, StringPool.BLANK, false, false)));
+
+		Assert.assertFalse(description, description.contains(uuidURL));
 	}
 
 	@Test
@@ -1066,7 +1130,6 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 
 	@Test
 	public void testExecuteWithHTMLDescription() throws Exception {
-		String description = RandomTestUtil.randomString();
 		Locale locale = LocaleUtil.getSiteDefault();
 
 		JournalArticle journalArticle = JournalTestUtil.addArticle(
@@ -1077,7 +1140,16 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 				locale, RandomTestUtil.randomString()
 			).build(),
 			HashMapBuilder.put(
-				locale, "<p>" + description + "</p>"
+				locale,
+				StringBundler.concat(
+					"<p><strong>", RandomTestUtil.randomString(),
+					"</strong> <em>", RandomTestUtil.randomString(),
+					"</em> <u>", RandomTestUtil.randomString(),
+					"</u> <a href=\"https://", RandomTestUtil.randomString(),
+					".com\">", RandomTestUtil.randomString(),
+					"</a></p><ul><li>", RandomTestUtil.randomString(),
+					"</li></ul><ol><li>", RandomTestUtil.randomString(),
+					"</li></ol>")
 			).build(),
 			HashMapBuilder.put(
 				locale, RandomTestUtil.randomString()
@@ -1093,9 +1165,17 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 
 		Assert.assertEquals(
 			HashMapBuilder.put(
-				LocaleUtil.toLanguageId(locale), description
+				LocaleUtil.toLanguageId(locale),
+				journalArticle.getDescription(locale)
 			).build(),
 			values.get("description_i18n"));
+
+		ObjectField objectField = _objectFieldLocalService.getObjectField(
+			objectEntry.getObjectDefinitionId(), "description");
+
+		Assert.assertEquals(
+			ObjectFieldConstants.BUSINESS_TYPE_RICH_TEXT,
+			objectField.getBusinessType());
 	}
 
 	@Test
@@ -1485,6 +1565,63 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 		Map<String, Serializable> values = objectEntry.getValues();
 
 		Assert.assertTrue(Validator.isNull(values.get("smallImageURL")));
+	}
+
+	@Test
+	public void testExecuteWithLongTextDescriptionObjectField()
+		throws Exception {
+
+		Locale locale = LocaleUtil.getSiteDefault();
+
+		String description = RandomTestUtil.randomString();
+
+		JournalArticle journalArticle = JournalTestUtil.addArticle(
+			_group.getGroupId(),
+			JournalFolderConstants.DEFAULT_PARENT_FOLDER_ID,
+			JournalArticleConstants.CLASS_NAME_ID_DEFAULT,
+			HashMapBuilder.put(
+				locale, RandomTestUtil.randomString()
+			).build(),
+			HashMapBuilder.put(
+				locale, "<p>" + description + "</p>"
+			).build(),
+			HashMapBuilder.put(
+				locale, RandomTestUtil.randomString()
+			).build(),
+			locale, false, true,
+			ServiceContextTestUtil.getServiceContext(_group.getGroupId()));
+
+		_assertSuccessful(_execute(_group.getGroupId(), false));
+
+		ObjectEntry objectEntry = _getObjectEntry(journalArticle);
+
+		_objectFieldLocalService.deleteObjectField(
+			_objectFieldLocalService.getObjectField(
+				objectEntry.getObjectDefinitionId(), "description"));
+
+		String languageId = LocaleUtil.toLanguageId(locale);
+
+		_objectFieldLocalService.addCustomObjectField(
+			null, TestPropsValues.getUserId(), 0,
+			objectEntry.getObjectDefinitionId(),
+			ObjectFieldConstants.BUSINESS_TYPE_LONG_TEXT,
+			ObjectFieldConstants.DB_TYPE_CLOB, null, true, false, languageId,
+			Collections.singletonMap(
+				LocaleUtil.getDefault(), RandomTestUtil.randomString()),
+			true, "description", ObjectFieldConstants.READ_ONLY_FALSE, null,
+			false, false, Collections.emptyList());
+
+		_assertSuccessful(_execute(_group.getGroupId(), false));
+
+		objectEntry = _getObjectEntry(journalArticle);
+
+		Map<String, Serializable> values = objectEntry.getValues();
+
+		Assert.assertEquals(
+			HashMapBuilder.put(
+				languageId, description
+			).build(),
+			values.get("description_i18n"));
 	}
 
 	@Test
