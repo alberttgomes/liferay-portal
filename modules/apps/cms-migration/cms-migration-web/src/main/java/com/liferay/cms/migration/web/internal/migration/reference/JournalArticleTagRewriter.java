@@ -49,13 +49,21 @@ public class JournalArticleTagRewriter {
 
 		script = _rewriteTemplateKeyLookups(script);
 
+		boolean squareBracket = false;
+
 		Matcher matcher = _tagPattern.matcher(script);
 
 		while (matcher.find()) {
 			Map<String, String> attributes = new HashMap<>();
 
+			String attributesString = matcher.group(1);
+
+			if (attributesString == null) {
+				attributesString = matcher.group(2);
+			}
+
 			Matcher attributeMatcher = _attributePattern.matcher(
-				matcher.group(1));
+				attributesString);
 
 			while (attributeMatcher.find()) {
 				attributes.put(
@@ -90,9 +98,14 @@ public class JournalArticleTagRewriter {
 			matcher.appendReplacement(
 				sb,
 				Matcher.quoteReplacement(
-					String.valueOf(_getTagSB(entry, templateEntryId))));
+					String.valueOf(
+						_getTagSB(
+							entry, matcher.group(1) == null,
+							templateEntryId))));
 
 			result._rewritten = true;
+
+			squareBracket = squareBracket || (matcher.group(1) == null);
 		}
 
 		if (!result._rewritten) {
@@ -103,8 +116,14 @@ public class JournalArticleTagRewriter {
 
 		matcher.appendTail(sb);
 
-		result._script = StringBundler.concat(
-			"<#assign ", _VARIABLE_NAME, " = ", _TOKEN, " />\n", sb);
+		if (squareBracket) {
+			result._script = StringBundler.concat(
+				"[#assign ", _VARIABLE_NAME, " = ", _TOKEN, " /]\n", sb);
+		}
+		else {
+			result._script = StringBundler.concat(
+				"<#assign ", _VARIABLE_NAME, " = ", _TOKEN, " />\n", sb);
+		}
 
 		return result;
 	}
@@ -246,19 +265,35 @@ public class JournalArticleTagRewriter {
 		return starts;
 	}
 
-	private StringBundler _getTagSB(String entry, String templateEntryId) {
+	private StringBundler _getTagSB(
+		String entry, boolean squareBracket, String templateEntryId) {
+
 		StringBundler sb = new StringBundler(10);
 
-		sb.append("<#if (");
-		sb.append(templateEntryId);
-		sb.append(")??><@liferay_info[\"info-list-basic-list\"] ");
+		if (squareBracket) {
+			sb.append("[#if (");
+			sb.append(templateEntryId);
+			sb.append(")??][@liferay_info[\"info-list-basic-list\"] ");
+		}
+		else {
+			sb.append("<#if (");
+			sb.append(templateEntryId);
+			sb.append(")??><@liferay_info[\"info-list-basic-list\"] ");
+		}
+
 		sb.append("infoListObjects=[");
 		sb.append(entry);
 		sb.append("] itemRendererKey=\"com.liferay.template.internal.info.");
 		sb.append("item.renderer.TemplateInfoItemTemplatedRenderer\" ");
 		sb.append("listStyleKey=\"unstyled\" templateKey=");
 		sb.append(templateEntryId);
-		sb.append(" /></#if>");
+
+		if (squareBracket) {
+			sb.append(" /][/#if]");
+		}
+		else {
+			sb.append(" /></#if>");
+		}
 
 		return sb;
 	}
@@ -434,8 +469,8 @@ public class JournalArticleTagRewriter {
 		"<#assign\\s+((?:[^>\"']|\"[^\"]*\"|'[^']*')*?)\\s*/?>");
 	private static final Pattern _assignmentPattern = Pattern.compile(
 		StringBundler.concat(
-			"<#assign ", _VARIABLE_NAME, " = (", Pattern.quote(_TOKEN),
-			"|\\{[^}]*\\}) />"));
+			"[<\\[]#assign ", _VARIABLE_NAME, " = (", Pattern.quote(_TOKEN),
+			"|\\{[^}]*\\}) /[>\\]]"));
 	private static final Pattern _assignmentStartPattern = Pattern.compile(
 		"(\\w+)\\s*=(?!=)");
 	private static final Pattern _attributePattern = Pattern.compile(
@@ -451,8 +486,11 @@ public class JournalArticleTagRewriter {
 	private static final Pattern _literalPattern = Pattern.compile(
 		"==\\s*(?:\"([^\"]*)\"|'([^']*)')");
 	private static final Pattern _tagPattern = Pattern.compile(
-		"<@liferay_journal\\s*\\[\\s*[\"']journal-article[\"']\\s*\\]\\s+" +
-			"((?:[^>\"']|\"[^\"]*\"|'[^']*')*?)/>");
+		StringBundler.concat(
+			"<@liferay_journal\\s*\\[\\s*[\"']journal-article[\"']\\s*\\]\\s+",
+			"((?:[^>\"']|\"[^\"]*\"|'[^']*')*?)/>|\\[@liferay_journal\\s*\\[",
+			"\\s*[\"']journal-article[\"']\\s*\\]\\s+",
+			"((?:[^\\]\"']|\"[^\"]*\"|'[^']*')*?)/\\]"));
 	private static final Pattern _templateNameKeyPattern = Pattern.compile(
 		"\"" + KEY_PREFIX_TEMPLATE_NAME + "([^\"]*)\"");
 	private static final Pattern _variableNamePattern = Pattern.compile(
