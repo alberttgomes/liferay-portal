@@ -13,6 +13,7 @@ import com.liferay.cms.migration.web.internal.migration.content.FileEntryMigrato
 import com.liferay.cms.migration.web.internal.migration.content.FolderMigrator;
 import com.liferay.cms.migration.web.internal.migration.content.JournalArticleMigrator;
 import com.liferay.cms.migration.web.internal.migration.content.ObjectEntryScopeMigrator;
+import com.liferay.cms.migration.web.internal.migration.fragment.FragmentEntryMigrator;
 import com.liferay.cms.migration.web.internal.migration.reference.AssetListEntryReferenceRewriter;
 import com.liferay.cms.migration.web.internal.migration.reference.HTMLReferenceRewriter;
 import com.liferay.cms.migration.web.internal.migration.reference.LayoutReferenceRewriter;
@@ -70,6 +71,7 @@ public class CMSMigrationManager {
 		DepotEntryGroupRelLocalService depotEntryGroupRelLocalService,
 		DisplayPageTemplateMigrator displayPageTemplateMigrator,
 		FileEntryMigrator fileEntryMigrator, FolderMigrator folderMigrator,
+		FragmentEntryMigrator fragmentEntryMigrator,
 		FriendlyURLMapper friendlyURLMapper,
 		GroupLocalService groupLocalService,
 		HTMLReferenceRewriter htmlReferenceRewriter,
@@ -97,6 +99,7 @@ public class CMSMigrationManager {
 		_displayPageTemplateMigrator = displayPageTemplateMigrator;
 		_fileEntryMigrator = fileEntryMigrator;
 		_folderMigrator = folderMigrator;
+		_fragmentEntryMigrator = fragmentEntryMigrator;
 		_friendlyURLMapper = friendlyURLMapper;
 		_groupLocalService = groupLocalService;
 		_htmlReferenceRewriter = htmlReferenceRewriter;
@@ -283,7 +286,7 @@ public class CMSMigrationManager {
 		Group sourceGroup = cmsMigrationContext.getSourceGroup();
 
 		if (!sourceGroup.isCompany()) {
-			_migrateWidgetTemplates(cmsMigrationContext);
+			_migrateTemplates(cmsMigrationContext);
 
 			return;
 		}
@@ -312,15 +315,15 @@ public class CMSMigrationManager {
 			cmsMigrationContext.setRewriteGroup(sourceGroup);
 		}
 
-		_migrateWidgetTemplates(cmsMigrationContext);
+		_migrateTemplates(cmsMigrationContext);
 	}
 
-	private void _migrateWidgetTemplates(
-		CMSMigrationContext cmsMigrationContext) {
-
+	private void _migrateTemplates(CMSMigrationContext cmsMigrationContext) {
 		_sendPhase(CMSMigrationConstants.PHASE_TEMPLATES, 0);
 
 		_journalTemplateMigrator.updateTemplateEntryIds(cmsMigrationContext);
+
+		_fragmentEntryMigrator.migrate(cmsMigrationContext);
 
 		_sendPhase(
 			CMSMigrationConstants.PHASE_WIDGET_TEMPLATES,
@@ -455,6 +458,8 @@ public class CMSMigrationManager {
 				_layoutReferenceRewriter.rewrite(
 					cmsMigrationContext, layout, null);
 				_portletReferenceRewriter.rewrite(cmsMigrationContext, layout);
+
+				_fragmentEntryMigrator.registerLayout(layout);
 			}
 			catch (Exception exception) {
 				cmsMigrationContext.getCMSMigrationReport(
@@ -488,6 +493,7 @@ public class CMSMigrationManager {
 	private final DisplayPageTemplateMigrator _displayPageTemplateMigrator;
 	private final FileEntryMigrator _fileEntryMigrator;
 	private final FolderMigrator _folderMigrator;
+	private final FragmentEntryMigrator _fragmentEntryMigrator;
 	private final FriendlyURLMapper _friendlyURLMapper;
 	private final GroupLocalService _groupLocalService;
 	private final HTMLReferenceRewriter _htmlReferenceRewriter;

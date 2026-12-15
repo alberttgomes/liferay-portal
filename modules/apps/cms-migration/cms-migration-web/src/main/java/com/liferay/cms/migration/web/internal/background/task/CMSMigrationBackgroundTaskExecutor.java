@@ -32,6 +32,7 @@ import com.liferay.cms.migration.web.internal.migration.entry.AttachmentCopier;
 import com.liferay.cms.migration.web.internal.migration.entry.DDMFormValuesConverter;
 import com.liferay.cms.migration.web.internal.migration.entry.ObjectEntryWriter;
 import com.liferay.cms.migration.web.internal.migration.entry.ResourcePermissionMigrator;
+import com.liferay.cms.migration.web.internal.migration.fragment.FragmentEntryMigrator;
 import com.liferay.cms.migration.web.internal.migration.reference.AssetListEntryReferenceRewriter;
 import com.liferay.cms.migration.web.internal.migration.reference.AssetQueryReferenceRewriter;
 import com.liferay.cms.migration.web.internal.migration.reference.HTMLReferenceRewriter;
@@ -67,6 +68,7 @@ import com.liferay.dynamic.data.mapping.service.DDMStructureVersionLocalService;
 import com.liferay.dynamic.data.mapping.service.DDMTemplateLocalService;
 import com.liferay.dynamic.data.mapping.storage.DDMStorageEngineManager;
 import com.liferay.fragment.service.FragmentEntryLinkLocalService;
+import com.liferay.fragment.service.FragmentEntryLocalService;
 import com.liferay.friendly.url.service.FriendlyURLEntryLocalService;
 import com.liferay.journal.service.JournalArticleLocalService;
 import com.liferay.journal.service.JournalArticleResourceLocalService;
@@ -477,14 +479,17 @@ public class CMSMigrationBackgroundTaskExecutor
 			_assetEntryLocalService, assetListEntryReferenceRewriter,
 			blogsEntryMigrator, cmsMigrationBackgroundTaskStatusMessageSender,
 			_depotEntryGroupRelLocalService, displayPageTemplateMigrator,
-			fileEntryMigrator, folderMigrator, friendlyURLMapper,
-			_groupLocalService, htmlReferenceRewriter, journalArticleMigrator,
-			journalTemplateMigrator, _layoutLocalService,
-			layoutReferenceRewriter, _objectDefinitionLocalService,
-			objectDefinitionMigrator, _objectEntryLocalService,
-			objectEntryScopeMigrator, _objectFieldLocalService,
-			portletReferenceRewriter, siteNavigationMenuItemReferenceRewriter,
-			structureEditPageResetter, widgetTemplateMigrator);
+			fileEntryMigrator, folderMigrator,
+			new FragmentEntryMigrator(
+				_fragmentEntryLinkLocalService, _fragmentEntryLocalService),
+			friendlyURLMapper, _groupLocalService, htmlReferenceRewriter,
+			journalArticleMigrator, journalTemplateMigrator,
+			_layoutLocalService, layoutReferenceRewriter,
+			_objectDefinitionLocalService, objectDefinitionMigrator,
+			_objectEntryLocalService, objectEntryScopeMigrator,
+			_objectFieldLocalService, portletReferenceRewriter,
+			siteNavigationMenuItemReferenceRewriter, structureEditPageResetter,
+			widgetTemplateMigrator);
 	}
 
 	private static final Log _log = LogFactoryUtil.getLog(
@@ -582,6 +587,9 @@ public class CMSMigrationBackgroundTaskExecutor
 
 	@Reference
 	private FragmentEntryLinkLocalService _fragmentEntryLinkLocalService;
+
+	@Reference
+	private FragmentEntryLocalService _fragmentEntryLocalService;
 
 	@Reference
 	private FriendlyURLEntryLocalService _friendlyURLEntryLocalService;
