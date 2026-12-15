@@ -12,6 +12,7 @@ import com.liferay.cms.migration.web.internal.migration.entry.DDMFormValuesConve
 import com.liferay.cms.migration.web.internal.migration.entry.LocalizedValuesUtil;
 import com.liferay.cms.migration.web.internal.migration.entry.ObjectEntryValues;
 import com.liferay.cms.migration.web.internal.migration.entry.ObjectEntryWriter;
+import com.liferay.cms.migration.web.internal.migration.reference.HTMLReferenceRewriter;
 import com.liferay.cms.migration.web.internal.migration.structure.CMSMigrationDDMFormFieldUtil;
 import com.liferay.cms.migration.web.internal.migration.structure.ObjectDefinitionMigrator;
 import com.liferay.dynamic.data.mapping.model.DDMFieldAttributeTable;
@@ -30,10 +31,13 @@ import com.liferay.journal.model.JournalArticleResource;
 import com.liferay.journal.model.JournalFolder;
 import com.liferay.journal.service.JournalArticleLocalService;
 import com.liferay.journal.service.JournalArticleResourceLocalService;
+import com.liferay.object.constants.ObjectFieldConstants;
 import com.liferay.object.model.ObjectDefinition;
 import com.liferay.object.model.ObjectEntry;
+import com.liferay.object.model.ObjectField;
 import com.liferay.object.model.ObjectRelationship;
 import com.liferay.object.service.ObjectEntryLocalService;
+import com.liferay.object.service.ObjectFieldLocalService;
 import com.liferay.petra.sql.dsl.DSLQueryFactoryUtil;
 import com.liferay.petra.string.StringBundler;
 import com.liferay.petra.string.StringPool;
@@ -56,6 +60,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Function;
 
 /**
  * Migrates the latest version of every web content article of a site. An
@@ -70,16 +75,19 @@ public class JournalArticleMigrator {
 		AttachmentCopier attachmentCopier,
 		DDMFieldLocalService ddmFieldLocalService,
 		DDMFormValuesConverter ddmFormValuesConverter,
+		HTMLReferenceRewriter htmlReferenceRewriter,
 		JournalArticleLocalService journalArticleLocalService,
 		JournalArticleResourceLocalService journalArticleResourceLocalService,
 		JSONFactory jsonFactory, Language language,
 		ObjectDefinitionMigrator objectDefinitionMigrator,
 		ObjectEntryLocalService objectEntryLocalService,
-		ObjectEntryWriter objectEntryWriter) {
+		ObjectEntryWriter objectEntryWriter,
+		ObjectFieldLocalService objectFieldLocalService) {
 
 		_attachmentCopier = attachmentCopier;
 		_ddmFieldLocalService = ddmFieldLocalService;
 		_ddmFormValuesConverter = ddmFormValuesConverter;
+		_htmlReferenceRewriter = htmlReferenceRewriter;
 		_journalArticleLocalService = journalArticleLocalService;
 		_journalArticleResourceLocalService =
 			journalArticleResourceLocalService;
@@ -88,6 +96,7 @@ public class JournalArticleMigrator {
 		_objectDefinitionMigrator = objectDefinitionMigrator;
 		_objectEntryLocalService = objectEntryLocalService;
 		_objectEntryWriter = objectEntryWriter;
+		_objectFieldLocalService = objectFieldLocalService;
 	}
 
 	public List<JournalArticleResource> getJournalArticleResources(
@@ -183,10 +192,24 @@ public class JournalArticleMigrator {
 			titleMap.put(locale, journalArticle.getTitle(languageId, false));
 		}
 
+		Function<String, String> descriptionFunction =
+			HtmlParserUtil::extractText;
+
+		ObjectField objectField = _objectFieldLocalService.getObjectField(
+			objectDefinition.getObjectDefinitionId(),
+			CMSMigrationConstants.OBJECT_FIELD_NAME_DESCRIPTION);
+
+		if (objectField.compareBusinessType(
+				ObjectFieldConstants.BUSINESS_TYPE_RICH_TEXT)) {
+
+			descriptionFunction =
+				value -> _htmlReferenceRewriter.rewriteFileReferences(
+					cmsMigrationContext, value);
+		}
+
 		values.put(
 			CMSMigrationConstants.OBJECT_FIELD_NAME_DESCRIPTION + "_i18n",
-			LocalizedValuesUtil.toValues(
-				descriptionMap, HtmlParserUtil::extractText));
+			LocalizedValuesUtil.toValues(descriptionMap, descriptionFunction));
 		values.put(
 			CMSMigrationConstants.OBJECT_FIELD_NAME_TITLE + "_i18n",
 			LocalizedValuesUtil.toValues(
@@ -567,6 +590,7 @@ public class JournalArticleMigrator {
 	private final AttachmentCopier _attachmentCopier;
 	private final DDMFieldLocalService _ddmFieldLocalService;
 	private final DDMFormValuesConverter _ddmFormValuesConverter;
+	private final HTMLReferenceRewriter _htmlReferenceRewriter;
 	private final JournalArticleLocalService _journalArticleLocalService;
 	private final JournalArticleResourceLocalService
 		_journalArticleResourceLocalService;
@@ -575,5 +599,6 @@ public class JournalArticleMigrator {
 	private final ObjectDefinitionMigrator _objectDefinitionMigrator;
 	private final ObjectEntryLocalService _objectEntryLocalService;
 	private final ObjectEntryWriter _objectEntryWriter;
+	private final ObjectFieldLocalService _objectFieldLocalService;
 
 }

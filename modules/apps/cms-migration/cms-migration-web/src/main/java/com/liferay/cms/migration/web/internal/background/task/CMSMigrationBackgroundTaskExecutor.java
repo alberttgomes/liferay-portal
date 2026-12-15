@@ -416,10 +416,10 @@ public class CMSMigrationBackgroundTaskExecutor
 		JournalArticleMigrator journalArticleMigrator =
 			new JournalArticleMigrator(
 				attachmentCopier, _ddmFieldLocalService, ddmFormValuesConverter,
-				_journalArticleLocalService,
+				htmlReferenceRewriter, _journalArticleLocalService,
 				_journalArticleResourceLocalService, _jsonFactory, _language,
 				objectDefinitionMigrator, _objectEntryLocalService,
-				objectEntryWriter);
+				objectEntryWriter, _objectFieldLocalService);
 
 		ObjectEntryScopeMigrator objectEntryScopeMigrator =
 			new ObjectEntryScopeMigrator(

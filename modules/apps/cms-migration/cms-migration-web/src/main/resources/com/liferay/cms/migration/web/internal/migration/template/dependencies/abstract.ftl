@@ -23,5 +23,5 @@ migrated entry.
 		</div>
 	</#if>
 
-	${htmlUtil.escape(summary)}
+	${htmlUtil.stripHtml(summary)}
 </div>
