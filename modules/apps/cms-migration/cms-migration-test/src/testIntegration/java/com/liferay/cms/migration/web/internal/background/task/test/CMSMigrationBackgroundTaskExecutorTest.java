@@ -4097,6 +4097,68 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 	}
 
 	@Test
+	public void testExecuteWithRewritePagesAndFragmentRenderingWebContent()
+		throws Exception {
+
+		JournalArticle journalArticle = JournalTestUtil.addArticle(
+			_group.getGroupId(),
+			JournalFolderConstants.DEFAULT_PARENT_FOLDER_ID);
+
+		Layout layout = LayoutTestUtil.addTypeContentLayout(_group);
+
+		FragmentEntryLink fragmentEntryLink =
+			_fragmentEntryLinkLocalService.addFragmentEntryLink(
+				null, TestPropsValues.getUserId(), _group.getGroupId(), null,
+				null, null,
+				_segmentsExperienceLocalService.
+					fetchDefaultSegmentsExperienceId(layout.getPlid()),
+				layout.getPlid(), StringPool.BLANK,
+				StringBundler.concat(
+					"[#list collectionObjectList as item]",
+					"[@liferay_journal[\"journal-article\"]\n\tarticleId=",
+					"item.getArticleId()\n\tgroupId=item.getGroupId()\n\t",
+					"ddmTemplateKey=\"", journalArticle.getDDMTemplateKey(),
+					"\"\n/][/#list]"),
+				StringPool.BLANK, StringPool.BLANK, StringPool.BLANK,
+				RandomTestUtil.randomString(), 0, null,
+				FragmentConstants.TYPE_COMPONENT,
+				ServiceContextTestUtil.getServiceContext(_group.getGroupId()));
+
+		BackgroundTaskResult backgroundTaskResult = _execute(
+			_group.getGroupId(), true);
+
+		_assertSuccessful(backgroundTaskResult);
+
+		String statusMessage = backgroundTaskResult.getStatusMessage();
+
+		Assert.assertTrue(
+			statusMessage,
+			statusMessage.contains(
+				StringBundler.concat(
+					"The fragment ", fragmentEntryLink.getFragmentEntryLinkId(),
+					" on the page ", layout.getFriendlyURL())));
+
+		fragmentEntryLink = _fragmentEntryLinkLocalService.getFragmentEntryLink(
+			fragmentEntryLink.getFragmentEntryLinkId());
+
+		String html = fragmentEntryLink.getHtml();
+
+		Assert.assertTrue(
+			html,
+			html.contains(
+				"\"" + journalArticle.getDDMTemplateKey() + "\": \""));
+		Assert.assertTrue(
+			html,
+			html.contains(
+				StringBundler.concat(
+					"[#if (cmsMigrationTemplateEntryIds[\"",
+					journalArticle.getDDMTemplateKey(), "\"])??]",
+					"[@liferay_info[\"info-list-basic-list\"] ",
+					"infoListObjects=[item] ")));
+		Assert.assertFalse(html, html.contains("liferay_journal"));
+	}
+
+	@Test
 	public void testExecuteWithRewritePagesAndImageCustomCSS()
 		throws Exception {
 
