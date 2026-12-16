@@ -4220,6 +4220,64 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 	}
 
 	@Test
+	public void testExecuteWithRewritePagesAndFileEntryPublishDate()
+		throws Exception {
+
+		FileEntry fileEntry = _addFileEntry(StringPool.BLANK);
+
+		Layout contentLayout = LayoutTestUtil.addTypeContentLayout(_group);
+
+		FragmentEntryLink fragmentEntryLink =
+			ContentLayoutTestUtil.addFragmentEntryLinkToLayout(
+				JSONUtil.put(
+					"com.liferay.fragment.entry.processor.editable." +
+						"EditableFragmentEntryProcessor",
+					JSONUtil.put(
+						"element-text",
+						JSONUtil.put(
+							"classNameId",
+							String.valueOf(
+								_portal.getClassNameId(FileEntry.class))
+						).put(
+							"classPK",
+							String.valueOf(fileEntry.getFileEntryId())
+						).put(
+							"defaultValue", RandomTestUtil.randomString()
+						).put(
+							"fieldId", "FileEntry_publishDate"
+						))
+				).toString(),
+				contentLayout,
+				_segmentsExperienceLocalService.
+					fetchDefaultSegmentsExperienceId(contentLayout.getPlid()));
+
+		_assertSuccessful(_execute(_group.getGroupId(), true));
+
+		ObjectEntry objectEntry = _getObjectEntry(fileEntry);
+
+		Assert.assertEquals(
+			fileEntry.getModifiedDate(), objectEntry.getModifiedDate());
+
+		fragmentEntryLink = _fragmentEntryLinkLocalService.getFragmentEntryLink(
+			fragmentEntryLink.getFragmentEntryLinkId());
+
+		JSONObject editableValuesJSONObject = JSONFactoryUtil.createJSONObject(
+			fragmentEntryLink.getEditableValues());
+
+		JSONObject elementTextJSONObject =
+			editableValuesJSONObject.getJSONObject(
+				"com.liferay.fragment.entry.processor.editable." +
+					"EditableFragmentEntryProcessor"
+			).getJSONObject(
+				"element-text"
+			);
+
+		Assert.assertEquals(
+			"ObjectEntry_modifiedDate",
+			elementTextJSONObject.getString("fieldId"));
+	}
+
+	@Test
 	public void testExecuteWithRewritePagesAndFragmentRenderingWebContent()
 		throws Exception {
 
