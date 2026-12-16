@@ -3565,6 +3565,73 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 	}
 
 	@Test
+	public void testExecuteWithRewritePagesAndBlogsEntryPublishDate()
+		throws Exception {
+
+		long time = (System.currentTimeMillis() / Time.SECOND) * Time.SECOND;
+
+		Date displayDate = new Date(time - (Time.YEAR * 2));
+
+		BlogsEntry blogsEntry = _blogsEntryLocalService.addEntry(
+			TestPropsValues.getUserId(), RandomTestUtil.randomString(),
+			RandomTestUtil.randomString(), RandomTestUtil.randomString(),
+			RandomTestUtil.randomString(), displayDate, false, false,
+			new String[0], null, null, null,
+			ServiceContextTestUtil.getServiceContext(_group.getGroupId()));
+
+		Layout contentLayout = LayoutTestUtil.addTypeContentLayout(_group);
+
+		FragmentEntryLink fragmentEntryLink =
+			ContentLayoutTestUtil.addFragmentEntryLinkToLayout(
+				JSONUtil.put(
+					"com.liferay.fragment.entry.processor.editable." +
+						"EditableFragmentEntryProcessor",
+					JSONUtil.put(
+						"element-text",
+						JSONUtil.put(
+							"classNameId",
+							String.valueOf(
+								_portal.getClassNameId(BlogsEntry.class))
+						).put(
+							"classPK", String.valueOf(blogsEntry.getEntryId())
+						).put(
+							"defaultValue", RandomTestUtil.randomString()
+						).put(
+							"fieldId", "BlogsEntry_publishDate"
+						))
+				).toString(),
+				contentLayout,
+				_segmentsExperienceLocalService.
+					fetchDefaultSegmentsExperienceId(contentLayout.getPlid()));
+
+		_assertSuccessful(_execute(_group.getGroupId(), true));
+
+		ObjectEntry objectEntry = _getObjectEntry(
+			"CMS_MIGRATION_BLOGS_ENTRY",
+			"CMS_MIGRATION_BLOGS_ENTRY_" + blogsEntry.getEntryId());
+
+		Assert.assertEquals(displayDate, objectEntry.getDisplayDate());
+
+		fragmentEntryLink = _fragmentEntryLinkLocalService.getFragmentEntryLink(
+			fragmentEntryLink.getFragmentEntryLinkId());
+
+		JSONObject editableValuesJSONObject = JSONFactoryUtil.createJSONObject(
+			fragmentEntryLink.getEditableValues());
+
+		JSONObject elementTextJSONObject =
+			editableValuesJSONObject.getJSONObject(
+				"com.liferay.fragment.entry.processor.editable." +
+					"EditableFragmentEntryProcessor"
+			).getJSONObject(
+				"element-text"
+			);
+
+		Assert.assertEquals(
+			"ObjectEntry_displayDate",
+			elementTextJSONObject.getString("fieldId"));
+	}
+
+	@Test
 	public void testExecuteWithRewritePagesAndBlogsWidgets() throws Exception {
 		BlogsEntry blogsEntry = _blogsEntryLocalService.addEntry(
 			TestPropsValues.getUserId(), RandomTestUtil.randomString(),
