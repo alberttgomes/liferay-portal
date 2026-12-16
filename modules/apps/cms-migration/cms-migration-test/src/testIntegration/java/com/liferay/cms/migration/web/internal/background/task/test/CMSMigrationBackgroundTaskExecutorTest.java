@@ -4327,6 +4327,116 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 	}
 
 	@Test
+	public void testExecuteWithRewritePagesAndFragmentRenderingWebContentWhenFragmentIsSharedWithOtherSites()
+		throws Exception {
+
+		JournalArticle journalArticle = JournalTestUtil.addArticle(
+			_group.getGroupId(),
+			JournalFolderConstants.DEFAULT_PARENT_FOLDER_ID);
+
+		Group companyGroup = _groupLocalService.getCompanyGroup(
+			_group.getCompanyId());
+
+		ServiceContext companyGroupServiceContext =
+			ServiceContextTestUtil.getServiceContext(companyGroup.getGroupId());
+
+		FragmentCollection fragmentCollection =
+			_fragmentCollectionLocalService.addFragmentCollection(
+				null, TestPropsValues.getUserId(), companyGroup.getGroupId(),
+				RandomTestUtil.randomString(), StringPool.BLANK,
+				companyGroupServiceContext);
+
+		String html = StringBundler.concat(
+			"[#list collectionObjectList as item]",
+			"[@liferay_journal[\"journal-article\"]\n\tarticleId=",
+			"item.getArticleId()\n\tgroupId=item.getGroupId()\n\t",
+			"ddmTemplateKey=\"", journalArticle.getDDMTemplateKey(),
+			"\"\n/][/#list]");
+
+		FragmentEntry fragmentEntry =
+			_fragmentEntryLocalService.addFragmentEntry(
+				null, TestPropsValues.getUserId(), companyGroup.getGroupId(),
+				fragmentCollection.getFragmentCollectionId(),
+				RandomTestUtil.randomString(), RandomTestUtil.randomString(),
+				StringPool.BLANK, html, StringPool.BLANK, false,
+				StringPool.BLANK, null, 0, false, false,
+				FragmentConstants.TYPE_COMPONENT, null,
+				WorkflowConstants.STATUS_APPROVED, companyGroupServiceContext);
+
+		FragmentEntryLink fragmentEntryLink1 = _addFragmentEntryLink(
+			fragmentEntry, html, LayoutTestUtil.addTypeContentLayout(_group),
+			ServiceContextTestUtil.getServiceContext(_group.getGroupId()));
+
+		_anotherGroup = GroupTestUtil.addGroup();
+
+		FragmentEntryLink fragmentEntryLink2 = _addFragmentEntryLink(
+			fragmentEntry, html,
+			LayoutTestUtil.addTypeContentLayout(_anotherGroup),
+			ServiceContextTestUtil.getServiceContext(
+				_anotherGroup.getGroupId()));
+
+		try (CompanyConfigurationTemporarySwapper
+				companyConfigurationTemporarySwapper =
+					new CompanyConfigurationTemporarySwapper(
+						_group.getCompanyId(),
+						FragmentServiceConfiguration.class.getName(),
+						HashMapDictionaryBuilder.<String, Object>put(
+							"propagateChanges", true
+						).build())) {
+
+			BackgroundTaskResult backgroundTaskResult = _execute(
+				_group.getGroupId(), true);
+
+			_assertSuccessful(backgroundTaskResult);
+
+			String statusMessage = backgroundTaskResult.getStatusMessage();
+
+			Assert.assertTrue(
+				statusMessage,
+				statusMessage.contains(
+					StringBundler.concat(
+						"(", fragmentEntry.getFragmentEntryKey(),
+						") is shared with other sites, so it was changed only ",
+						"on 1 page to display the migrated web content ",
+						"articles, and it must be reviewed because ",
+						"propagating it reverts that change")));
+
+			fragmentEntry = _fragmentEntryLocalService.getFragmentEntry(
+				fragmentEntry.getFragmentEntryId());
+
+			Assert.assertEquals(html, fragmentEntry.getHtml());
+
+			fragmentEntryLink1 =
+				_fragmentEntryLinkLocalService.getFragmentEntryLink(
+					fragmentEntryLink1.getFragmentEntryLinkId());
+
+			String fragmentEntryLinkHTML = fragmentEntryLink1.getHtml();
+
+			Assert.assertFalse(
+				fragmentEntryLinkHTML,
+				fragmentEntryLinkHTML.contains("liferay_journal"));
+
+			fragmentEntryLink2 =
+				_fragmentEntryLinkLocalService.getFragmentEntryLink(
+					fragmentEntryLink2.getFragmentEntryLinkId());
+
+			Assert.assertEquals(html, fragmentEntryLink2.getHtml());
+		}
+		finally {
+			_fragmentEntryLinkLocalService.deleteFragmentEntryLink(
+				fragmentEntryLink1.getFragmentEntryLinkId());
+			_fragmentEntryLinkLocalService.deleteFragmentEntryLink(
+				fragmentEntryLink2.getFragmentEntryLinkId());
+
+			_fragmentEntryLocalService.deleteFragmentEntry(
+				fragmentEntry.getFragmentEntryId());
+
+			_fragmentCollectionLocalService.deleteFragmentCollection(
+				fragmentCollection.getFragmentCollectionId());
+		}
+	}
+
+	@Test
 	public void testExecuteWithRewritePagesAndImageCustomCSS()
 		throws Exception {
 
@@ -6026,9 +6136,18 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 			ServiceContext serviceContext)
 		throws Exception {
 
+		String fragmentEntryScopeERC = null;
+
+		if (fragmentEntry.getGroupId() != layout.getGroupId()) {
+			Group group = _groupLocalService.getGroup(
+				fragmentEntry.getGroupId());
+
+			fragmentEntryScopeERC = group.getExternalReferenceCode();
+		}
+
 		return _fragmentEntryLinkLocalService.addFragmentEntryLink(
-			null, TestPropsValues.getUserId(), _group.getGroupId(), null,
-			fragmentEntry.getExternalReferenceCode(), null,
+			null, TestPropsValues.getUserId(), layout.getGroupId(), null,
+			fragmentEntry.getExternalReferenceCode(), fragmentEntryScopeERC,
 			_segmentsExperienceLocalService.fetchDefaultSegmentsExperienceId(
 				layout.getPlid()),
 			layout.getPlid(), StringPool.BLANK, html, StringPool.BLANK,

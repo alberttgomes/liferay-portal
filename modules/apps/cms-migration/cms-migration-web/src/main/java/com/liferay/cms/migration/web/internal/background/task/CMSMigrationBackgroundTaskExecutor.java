@@ -482,7 +482,7 @@ public class CMSMigrationBackgroundTaskExecutor
 			fileEntryMigrator, folderMigrator,
 			new FragmentEntryMigrator(
 				_fragmentEntryLinkLocalService, _fragmentEntryLocalService,
-				new ModelCallRewriter(_jsonFactory),
+				_groupLocalService, new ModelCallRewriter(_jsonFactory),
 				new ServiceCallRewriter(_jsonFactory)),
 			friendlyURLMapper, _groupLocalService, htmlReferenceRewriter,
 			journalArticleMigrator, journalTemplateMigrator,

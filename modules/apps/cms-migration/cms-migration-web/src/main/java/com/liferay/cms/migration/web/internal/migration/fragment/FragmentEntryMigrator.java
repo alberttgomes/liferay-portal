@@ -18,7 +18,9 @@ import com.liferay.fragment.service.FragmentEntryLocalService;
 import com.liferay.journal.model.JournalArticle;
 import com.liferay.petra.string.StringBundler;
 import com.liferay.petra.string.StringPool;
+import com.liferay.portal.kernel.model.Group;
 import com.liferay.portal.kernel.model.Layout;
+import com.liferay.portal.kernel.service.GroupLocalService;
 import com.liferay.portal.kernel.util.SetUtil;
 import com.liferay.portal.kernel.util.StringUtil;
 import com.liferay.portal.kernel.util.Validator;
@@ -38,11 +40,13 @@ public class FragmentEntryMigrator {
 	public FragmentEntryMigrator(
 		FragmentEntryLinkLocalService fragmentEntryLinkLocalService,
 		FragmentEntryLocalService fragmentEntryLocalService,
+		GroupLocalService groupLocalService,
 		ModelCallRewriter modelCallRewriter,
 		ServiceCallRewriter serviceCallRewriter) {
 
 		_fragmentEntryLinkLocalService = fragmentEntryLinkLocalService;
 		_fragmentEntryLocalService = fragmentEntryLocalService;
+		_groupLocalService = groupLocalService;
 		_modelCallRewriter = modelCallRewriter;
 		_serviceCallRewriter = serviceCallRewriter;
 	}
@@ -85,18 +89,34 @@ public class FragmentEntryMigrator {
 				continue;
 			}
 
-			String messageSuffix = " pages, so it must be reviewed";
+			String layoutsLabel = layoutsCount + " pages";
 
 			if (layoutsCount == 1) {
-				messageSuffix = " page, so it must be reviewed";
+				layoutsLabel = "1 page";
+			}
+
+			FragmentEntry fragmentEntry = entry.getKey();
+
+			if (_isSharedWithOtherSites(fragmentEntry)) {
+				cmsMigrationReport.addWarning(
+					StringBundler.concat(
+						"The fragment ", _getFragmentEntryLabel(fragmentEntry),
+						" is shared with other sites, so it was changed only ",
+						"on ", layoutsLabel,
+						" to display the migrated web content articles, and ",
+						"it must be reviewed because propagating it reverts ",
+						"that change"));
+
+				continue;
 			}
 
 			cmsMigrationReport.addWarning(
 				StringBundler.concat(
-					"The fragment ", _getFragmentEntryLabel(entry.getKey()),
+					"The fragment ", _getFragmentEntryLabel(fragmentEntry),
 					" displayed web content articles with their Web Content ",
 					"templates and was changed to display the migrated web ",
-					"content articles on ", layoutsCount, messageSuffix));
+					"content articles on ", layoutsLabel,
+					", so it must be reviewed"));
 		}
 
 		_descriptions.clear();
@@ -203,6 +223,16 @@ public class FragmentEntryMigrator {
 		return !html.contains("liferay_journal");
 	}
 
+	private boolean _isSharedWithOtherSites(FragmentEntry fragmentEntry) {
+		Group group = _groupLocalService.fetchGroup(fragmentEntry.getGroupId());
+
+		if ((group != null) && (group.isCompany() || group.isDepot())) {
+			return true;
+		}
+
+		return false;
+	}
+
 	private void _migrate(
 			CMSMigrationContext cmsMigrationContext, String description,
 			FragmentEntryLink fragmentEntryLink,
@@ -270,7 +300,7 @@ public class FragmentEntryMigrator {
 				"The fragment ", _getFragmentEntryLabel(fragmentEntry),
 				StringPool.SPACE));
 
-		if (html == null) {
+		if ((html == null) || _isSharedWithOtherSites(fragmentEntry)) {
 			return;
 		}
 
@@ -343,6 +373,7 @@ public class FragmentEntryMigrator {
 	private final Map<Long, String> _descriptions = new LinkedHashMap<>();
 	private final FragmentEntryLinkLocalService _fragmentEntryLinkLocalService;
 	private final FragmentEntryLocalService _fragmentEntryLocalService;
+	private final GroupLocalService _groupLocalService;
 	private final JournalArticleTagRewriter _journalArticleTagRewriter =
 		new JournalArticleTagRewriter();
 	private final ModelCallRewriter _modelCallRewriter;
