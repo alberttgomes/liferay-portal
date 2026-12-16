@@ -3,16 +3,14 @@
  * SPDX-License-Identifier: LGPL-2.1-or-later OR LicenseRef-Liferay-DXP-EULA-2.0.0-2023-06
  */
 
-import ClayLoadingIndicator from '@clayui/loading-indicator';
 import {ClayPaginationBarWithBasicItems} from '@clayui/pagination-bar';
 import ClayPanel from '@clayui/panel';
-import ClayTable from '@clayui/table';
 import {useSessionState} from 'frontend-js-components-web';
-import {createResourceURL, fetch, sub} from 'frontend-js-web';
-import React, {useEffect, useState} from 'react';
+import {sub} from 'frontend-js-web';
+import React, {useState} from 'react';
 
-import {IURLMapping, IURLMappings} from '../../../types/Migration';
-import URLMappingRow from './URLMappingRow';
+import {IURLMappings} from '../../../types/Migration';
+import URLMappingsTable from './URLMappingsTable';
 
 const PAGE_SIZES = [{label: 20}, {label: 50}, {label: 100}];
 
@@ -27,39 +25,9 @@ export default function URLMappings({
 	sessionKey: string;
 	urlMappings: IURLMappings;
 }) {
-	const [error, setError] = useState(false);
 	const [expanded, setExpanded] = useSessionState<boolean>(sessionKey);
-	const [items, setItems] = useState<IURLMapping[] | null>(null);
 	const [page, setPage] = useState(1);
 	const [pageSize, setPageSize] = useState(PAGE_SIZES[0].label);
-
-	useEffect(() => {
-		if (!expanded) {
-			return;
-		}
-
-		const abortController = new AbortController();
-
-		setError(false);
-		setItems(null);
-
-		fetch(createResourceURL(itemsURL, {page, pageSize}).toString(), {
-			signal: abortController.signal,
-		})
-			.then((response: Response) => response.json())
-			.then(({items}: {items: IURLMapping[]}) => {
-				if (!abortController.signal.aborted) {
-					setItems(items);
-				}
-			})
-			.catch(() => {
-				if (!abortController.signal.aborted) {
-					setError(true);
-				}
-			});
-
-		return () => abortController.abort();
-	}, [expanded, itemsURL, page, pageSize]);
 
 	return (
 		<>
@@ -109,52 +77,12 @@ export default function URLMappings({
 						</a>
 					</div>
 
-					{error && (
-						<div className="text-danger">
-							{Liferay.Language.get(
-								'an-unexpected-error-occurred'
-							)}
-						</div>
-					)}
-
-					{!error && !items && <ClayLoadingIndicator />}
-
-					{!error && items && (
-						<ClayTable borderless hover={false} responsive>
-							<ClayTable.Head>
-								<ClayTable.Row>
-									<ClayTable.Cell headingCell>
-										{Liferay.Language.get('type')}
-									</ClayTable.Cell>
-
-									<ClayTable.Cell expanded headingCell>
-										{Liferay.Language.get(
-											'cms-migration-old-url'
-										)}
-									</ClayTable.Cell>
-
-									<ClayTable.Cell expanded headingCell>
-										{Liferay.Language.get(
-											'cms-migration-new-url'
-										)}
-									</ClayTable.Cell>
-
-									<ClayTable.Cell headingCell>
-										{Liferay.Language.get('status')}
-									</ClayTable.Cell>
-								</ClayTable.Row>
-							</ClayTable.Head>
-
-							<ClayTable.Body>
-								{items.map((urlMapping, index) => (
-									<URLMappingRow
-										key={index}
-										urlMapping={urlMapping}
-									/>
-								))}
-							</ClayTable.Body>
-						</ClayTable>
-					)}
+					<URLMappingsTable
+						expanded={!!expanded}
+						itemsURL={itemsURL}
+						page={page}
+						pageSize={pageSize}
+					/>
 
 					{count > PAGE_SIZES[0].label && (
 						<ClayPaginationBarWithBasicItems
