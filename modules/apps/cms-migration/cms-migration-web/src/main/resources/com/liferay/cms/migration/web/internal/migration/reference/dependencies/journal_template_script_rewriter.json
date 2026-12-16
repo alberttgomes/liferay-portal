@@ -48,5 +48,11 @@
 		"reserved-article-small-image-url",
 		"reserved-article-url-title",
 		"reserved-article-version"
-	]
+	],
+	"variables": {
+		"articleLocale": "locale",
+		"friendlyURL": "(.vars[\"ObjectEntry_displayPageURL\"].getData())!\"\"",
+		"randomNamespace": "stringUtil.randomId() + \"_\"",
+		"viewMode": "\"view\""
+	}
 }

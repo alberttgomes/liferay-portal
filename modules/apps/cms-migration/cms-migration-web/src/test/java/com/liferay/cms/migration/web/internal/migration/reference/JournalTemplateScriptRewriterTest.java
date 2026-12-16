@@ -77,6 +77,7 @@ public class JournalTemplateScriptRewriterTest {
 				(ddmFormField, objectDefinitionId) -> null,
 				StringBundler.concat(
 					"<h1 id=\"${randomNamespace}\">${Title.getData()}</h1>",
+					"<a href=\"${friendlyURL}\"></a>",
 					"${Body.data}${Day.getData()}${Group.Inner.getData()}",
 					"${.vars[\"reserved-article-title\"].data}",
 					"${.vars['reserved-article-create-date'].getData()}",
@@ -85,10 +86,13 @@ public class JournalTemplateScriptRewriterTest {
 
 		Assert.assertEquals(
 			StringBundler.concat(
+				"<#assign friendlyURL = (.vars[",
+				"\"ObjectEntry_displayPageURL\"].getData())!\"\" />\n",
 				"<#assign randomNamespace = stringUtil.randomId() + \"_\" />\n",
 				"<h1 id=\"${randomNamespace}\">",
 				"${htmlUtil.escape(.vars[\"ObjectField_fieldTitle\"].",
-				"getData())}</h1>${.vars[\"ObjectField_body\"].getData()}",
+				"getData())}</h1><a href=\"${friendlyURL}\"></a>",
+				"${.vars[\"ObjectField_body\"].getData()}",
 				"${.vars[\"ObjectField_day\"].getData()}",
 				"${.vars[\"ObjectField_inner\"].getData()}",
 				"${.vars[\"ObjectField_title\"].getData()}",

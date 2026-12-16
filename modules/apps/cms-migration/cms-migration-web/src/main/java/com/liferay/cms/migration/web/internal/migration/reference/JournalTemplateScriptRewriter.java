@@ -16,8 +16,8 @@ import com.liferay.petra.string.StringPool;
 import com.liferay.portal.kernel.json.JSONFactory;
 import com.liferay.portal.kernel.json.JSONObject;
 import com.liferay.portal.kernel.json.JSONUtil;
-import com.liferay.portal.kernel.util.LinkedHashMapBuilder;
 import com.liferay.portal.kernel.util.StringUtil;
+import com.liferay.portal.kernel.util.TreeMapBuilder;
 
 import java.util.ArrayDeque;
 import java.util.HashSet;
@@ -57,6 +57,7 @@ public class JournalTemplateScriptRewriter {
 		_tokensJSONObject = jsonObject.getJSONObject("tokens");
 		_unsupportedReferences = JSONUtil.toStringSet(
 			jsonObject.getJSONArray("unsupportedReferences"));
+		_variablesJSONObject = jsonObject.getJSONObject("variables");
 
 		_serviceCallRewriter = new ServiceCallRewriter(jsonFactory);
 	}
@@ -422,21 +423,19 @@ public class JournalTemplateScriptRewriter {
 	private String _getAssignments(
 		String groupId, String script, String templatesPath) {
 
-		Map<String, String> assignments = LinkedHashMapBuilder.put(
+		Map<String, String> assignments = TreeMapBuilder.put(
 			"articleGroupId", groupId
-		).put(
-			"articleLocale", "locale"
 		).put(
 			"groupId", groupId
 		).put(
 			"journalTemplatesPath", _quote(templatesPath)
 		).put(
-			"randomNamespace", "stringUtil.randomId() + \"_\""
-		).put(
 			"templatesPath", _quote(templatesPath)
-		).put(
-			"viewMode", "\"view\""
 		).build();
+
+		for (String name : _variablesJSONObject.keySet()) {
+			assignments.put(name, _variablesJSONObject.getString(name));
+		}
 
 		StringBundler sb = new StringBundler();
 
@@ -1001,6 +1000,7 @@ public class JournalTemplateScriptRewriter {
 	private final ServiceCallRewriter _serviceCallRewriter;
 	private final JSONObject _tokensJSONObject;
 	private final Set<String> _unsupportedReferences;
+	private final JSONObject _variablesJSONObject;
 
 	private static class RepeatableGroupNode {
 
