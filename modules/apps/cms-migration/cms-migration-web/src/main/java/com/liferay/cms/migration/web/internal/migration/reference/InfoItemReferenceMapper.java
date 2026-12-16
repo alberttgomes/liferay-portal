@@ -204,6 +204,14 @@ public class InfoItemReferenceMapper {
 			name = name.substring(index + 1);
 		}
 
+		if (name.equals("publishDate")) {
+			if (Objects.equals(sourceClassName, DLFileEntry.class.getName())) {
+				return "ObjectEntry_modifiedDate";
+			}
+
+			return "ObjectEntry_displayDate";
+		}
+
 		String objectEntryFieldName = _objectEntryFieldNames.get(name);
 
 		if (objectEntryFieldName != null) {
@@ -544,8 +552,6 @@ public class InfoItemReferenceMapper {
 			"lastEditorProfileImage", "userProfileImage"
 		).put(
 			"modifiedDate", "modifiedDate"
-		).put(
-			"publishDate", "publishDate"
 		).build();
 	private static final Map<String, String> _rendererStyles =
 		HashMapBuilder.put(
