@@ -4664,6 +4664,74 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 	}
 
 	@Test
+	public void testExecuteWithRewritePagesAndJournalArticlePublishDate()
+		throws Exception {
+
+		JournalArticle journalArticle = JournalTestUtil.addArticle(
+			_group.getGroupId(),
+			JournalFolderConstants.DEFAULT_PARENT_FOLDER_ID);
+
+		long time = (System.currentTimeMillis() / Time.SECOND) * Time.SECOND;
+
+		Date displayDate = new Date(time - (Time.YEAR * 2));
+
+		journalArticle.setDisplayDate(displayDate);
+
+		journalArticle = _journalArticleLocalService.updateJournalArticle(
+			journalArticle);
+
+		Layout contentLayout = LayoutTestUtil.addTypeContentLayout(_group);
+
+		FragmentEntryLink fragmentEntryLink =
+			ContentLayoutTestUtil.addFragmentEntryLinkToLayout(
+				JSONUtil.put(
+					"com.liferay.fragment.entry.processor.editable." +
+						"EditableFragmentEntryProcessor",
+					JSONUtil.put(
+						"element-text",
+						JSONUtil.put(
+							"classNameId",
+							String.valueOf(
+								_portal.getClassNameId(JournalArticle.class))
+						).put(
+							"classPK",
+							String.valueOf(journalArticle.getResourcePrimKey())
+						).put(
+							"defaultValue", RandomTestUtil.randomString()
+						).put(
+							"fieldId", "JournalArticle_publishDate"
+						))
+				).toString(),
+				contentLayout,
+				_segmentsExperienceLocalService.
+					fetchDefaultSegmentsExperienceId(contentLayout.getPlid()));
+
+		_assertSuccessful(_execute(_group.getGroupId(), true));
+
+		ObjectEntry objectEntry = _getObjectEntry(journalArticle);
+
+		Assert.assertEquals(displayDate, objectEntry.getDisplayDate());
+
+		fragmentEntryLink = _fragmentEntryLinkLocalService.getFragmentEntryLink(
+			fragmentEntryLink.getFragmentEntryLinkId());
+
+		JSONObject editableValuesJSONObject = JSONFactoryUtil.createJSONObject(
+			fragmentEntryLink.getEditableValues());
+
+		JSONObject elementTextJSONObject =
+			editableValuesJSONObject.getJSONObject(
+				"com.liferay.fragment.entry.processor.editable." +
+					"EditableFragmentEntryProcessor"
+			).getJSONObject(
+				"element-text"
+			);
+
+		Assert.assertEquals(
+			"ObjectEntry_displayDate",
+			elementTextJSONObject.getString("fieldId"));
+	}
+
+	@Test
 	public void testExecuteWithRewritePagesAndPhaseStatusMessages()
 		throws Exception {
 
