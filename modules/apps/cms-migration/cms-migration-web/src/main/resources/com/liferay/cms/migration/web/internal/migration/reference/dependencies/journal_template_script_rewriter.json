@@ -1,4 +1,9 @@
 {
+	"attachmentVariableNameSuffixes": {
+		"ddm-image": "#fileURL",
+		"document_library": "#downloadURL",
+		"image": "#fileURL"
+	},
 	"changedReservedVariableNames": [
 		"reserved-article-create-date",
 		"reserved-article-display-date",

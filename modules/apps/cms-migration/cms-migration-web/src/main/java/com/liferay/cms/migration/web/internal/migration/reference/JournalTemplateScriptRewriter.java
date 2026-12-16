@@ -50,6 +50,8 @@ public class JournalTemplateScriptRewriter {
 			"com/liferay/cms/migration/web/internal/migration/template" +
 				"/dependencies/get_layout_friendly_url.ftl");
 
+		_attachmentVariableNameSuffixesJSONObject = jsonObject.getJSONObject(
+			"attachmentVariableNameSuffixes");
 		_changedReservedVariableNames = JSONUtil.toStringSet(
 			jsonObject.getJSONArray("changedReservedVariableNames"));
 		_reservedVariablesJSONObject = jsonObject.getJSONObject(
@@ -63,8 +65,9 @@ public class JournalTemplateScriptRewriter {
 	}
 
 	public Result rewrite(
-		DDMForm ddmForm, Map<String, String> literalTokens,
-		String objectDefinitionClassName, long objectDefinitionId,
+		Map<String, Long> attachmentObjectFieldIds, DDMForm ddmForm,
+		Map<String, String> literalTokens, String objectDefinitionClassName,
+		long objectDefinitionId,
 		BiFunction<DDMFormField, Long, RepeatableGroup>
 			repeatableGroupBiFunction,
 		String script, String templatesPath) {
@@ -119,11 +122,9 @@ public class JournalTemplateScriptRewriter {
 					name, pathRegex, script);
 			}
 
-			String objectFieldName =
-				CMSMigrationDDMFormFieldUtil.getObjectFieldName(ddmFormField);
-
 			script = _replaceExistsOperator(
-				name, pathRegex, script, "ObjectField_" + objectFieldName);
+				name, pathRegex, script,
+				_getVariableName(attachmentObjectFieldIds, ddmFormField));
 
 			if (Objects.equals(
 					ddmFormField.getType(),
@@ -137,11 +138,14 @@ public class JournalTemplateScriptRewriter {
 					Matcher.quoteReplacement(
 						StringBundler.concat(
 							"getLayoutFriendlyURL(",
-							_getDataExpression(ddmFormField), ")")));
+							_getDataExpression(
+								attachmentObjectFieldIds, ddmFormField),
+							")")));
 			}
 
 			String newScript = _replaceData(
-				_getDataExpression(ddmFormField), name, pathRegex, script);
+				_getDataExpression(attachmentObjectFieldIds, ddmFormField),
+				name, pathRegex, script);
 
 			if (!newScript.equals(script) &&
 				_changedBusinessTypes.contains(
@@ -454,12 +458,13 @@ public class JournalTemplateScriptRewriter {
 		return sb.toString();
 	}
 
-	private String _getDataExpression(DDMFormField ddmFormField) {
-		String objectFieldName =
-			CMSMigrationDDMFormFieldUtil.getObjectFieldName(ddmFormField);
+	private String _getDataExpression(
+		Map<String, Long> attachmentObjectFieldIds, DDMFormField ddmFormField) {
 
 		return _getDataExpression(
-			_getDataExpression("ObjectField_" + objectFieldName), ddmFormField);
+			_getDataExpression(
+				_getVariableName(attachmentObjectFieldIds, ddmFormField)),
+			ddmFormField);
 	}
 
 	private String _getDataExpression(String variableName) {
@@ -608,6 +613,24 @@ public class JournalTemplateScriptRewriter {
 		sb.append(")\\.)*");
 
 		return sb.toString();
+	}
+
+	private String _getVariableName(
+		Map<String, Long> attachmentObjectFieldIds, DDMFormField ddmFormField) {
+
+		String objectFieldName =
+			CMSMigrationDDMFormFieldUtil.getObjectFieldName(ddmFormField);
+
+		Long objectFieldId = attachmentObjectFieldIds.get(objectFieldName);
+
+		if (objectFieldId == null) {
+			return "ObjectField_" + objectFieldName;
+		}
+
+		return StringBundler.concat(
+			"ObjectField_", objectFieldId,
+			_attachmentVariableNameSuffixesJSONObject.getString(
+				ddmFormField.getType()));
 	}
 
 	private boolean _isListAlias(String name, String script) {
@@ -992,6 +1015,7 @@ public class JournalTemplateScriptRewriter {
 	private static final Pattern _variableNamePattern = Pattern.compile(
 		"[\\p{L}_][\\p{L}\\p{N}_]*");
 
+	private final JSONObject _attachmentVariableNameSuffixesJSONObject;
 	private final Set<String> _changedReservedVariableNames;
 	private final String _getLayoutFriendlyURLFunction;
 	private final JournalArticleTagRewriter _journalArticleTagRewriter =

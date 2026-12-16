@@ -20,9 +20,12 @@ import com.liferay.dynamic.data.mapping.model.DDMTemplate;
 import com.liferay.dynamic.data.mapping.service.DDMTemplateLocalService;
 import com.liferay.journal.model.JournalArticle;
 import com.liferay.journal.util.JournalDefaultTemplateProvider;
+import com.liferay.object.constants.ObjectFieldConstants;
 import com.liferay.object.model.ObjectDefinition;
+import com.liferay.object.model.ObjectField;
 import com.liferay.object.model.ObjectRelationship;
 import com.liferay.object.service.ObjectDefinitionLocalService;
+import com.liferay.object.service.ObjectFieldLocalService;
 import com.liferay.petra.string.StringBundler;
 import com.liferay.petra.string.StringPool;
 import com.liferay.portal.kernel.dao.orm.QueryUtil;
@@ -44,6 +47,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -64,13 +68,15 @@ public class JournalTemplateMigrator {
 		JournalDefaultTemplateProvider journalDefaultTemplateProvider,
 		JournalTemplateScriptRewriter journalTemplateScriptRewriter,
 		ObjectDefinitionLocalService objectDefinitionLocalService,
-		Portal portal, TemplateEntryLocalService templateEntryLocalService) {
+		ObjectFieldLocalService objectFieldLocalService, Portal portal,
+		TemplateEntryLocalService templateEntryLocalService) {
 
 		_ddmTemplateLocalService = ddmTemplateLocalService;
 		_infoItemReferenceMapper = infoItemReferenceMapper;
 		_journalDefaultTemplateProvider = journalDefaultTemplateProvider;
 		_journalTemplateScriptRewriter = journalTemplateScriptRewriter;
 		_objectDefinitionLocalService = objectDefinitionLocalService;
+		_objectFieldLocalService = objectFieldLocalService;
 		_portal = portal;
 		_templateEntryLocalService = templateEntryLocalService;
 	}
@@ -328,6 +334,27 @@ public class JournalTemplateMigrator {
 			StringPool.BLANK, cmsMigrationContext.getServiceContext());
 	}
 
+	private Map<String, Long> _getAttachmentObjectFieldIds(
+		ObjectDefinition objectDefinition) {
+
+		Map<String, Long> attachmentObjectFieldIds = new HashMap<>();
+
+		for (ObjectField objectField :
+				_objectFieldLocalService.getObjectFields(
+					objectDefinition.getObjectDefinitionId())) {
+
+			if (Objects.equals(
+					objectField.getBusinessType(),
+					ObjectFieldConstants.BUSINESS_TYPE_ATTACHMENT)) {
+
+				attachmentObjectFieldIds.put(
+					objectField.getName(), objectField.getObjectFieldId());
+			}
+		}
+
+		return attachmentObjectFieldIds;
+	}
+
 	private String _getInformationTemplateScript(
 		CMSMigrationContext cmsMigrationContext, DDMStructure ddmStructure,
 		DDMTemplate ddmTemplate, ObjectDefinition objectDefinition) {
@@ -380,6 +407,7 @@ public class JournalTemplateMigrator {
 
 		JournalTemplateScriptRewriter.Result result =
 			_journalTemplateScriptRewriter.rewrite(
+				_getAttachmentObjectFieldIds(objectDefinition),
 				ddmStructure.getFullHierarchyDDMForm(),
 				HashMapBuilder.put(
 					"article_group_id",
@@ -639,6 +667,7 @@ public class JournalTemplateMigrator {
 		_journalDefaultTemplateProvider;
 	private final JournalTemplateScriptRewriter _journalTemplateScriptRewriter;
 	private final ObjectDefinitionLocalService _objectDefinitionLocalService;
+	private final ObjectFieldLocalService _objectFieldLocalService;
 	private final Portal _portal;
 	private final Map<Long, String> _scripts = new LinkedHashMap<>();
 	private final TemplateEntryLocalService _templateEntryLocalService;
