@@ -380,8 +380,8 @@ public class CMSMigrationBackgroundTaskExecutor
 				_ddmTemplateLocalService, infoItemReferenceMapper,
 				_journalDefaultTemplateProvider,
 				new JournalTemplateScriptRewriter(_jsonFactory),
-				_objectDefinitionLocalService, _portal,
-				_templateEntryLocalService);
+				_objectDefinitionLocalService, _objectFieldLocalService,
+				_portal, _templateEntryLocalService);
 
 		DisplayPageTemplateMigrator displayPageTemplateMigrator =
 			new DisplayPageTemplateMigrator(

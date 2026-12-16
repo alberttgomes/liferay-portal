@@ -67,7 +67,7 @@ public class JournalTemplateScriptRewriterTest {
 
 		JournalTemplateScriptRewriter.Result result =
 			journalTemplateScriptRewriter.rewrite(
-				ddmForm,
+				Collections.emptyMap(), ddmForm,
 				HashMapBuilder.put(
 					"article_group_id", "123"
 				).put(
@@ -106,7 +106,7 @@ public class JournalTemplateScriptRewriterTest {
 			Collections.emptySet(), result.getUnsupportedReferences());
 
 		result = journalTemplateScriptRewriter.rewrite(
-			ddmForm,
+			Collections.emptyMap(), ddmForm,
 			HashMapBuilder.put(
 				"article_group_id", "123"
 			).build(),
@@ -129,6 +129,41 @@ public class JournalTemplateScriptRewriterTest {
 			SetUtil.fromArray(
 				"Items", "journalContent", "reserved-article-version"),
 			result.getUnsupportedReferences());
+	}
+
+	@Test
+	public void testRewriteAttachmentFields() throws Exception {
+		JournalTemplateScriptRewriter journalTemplateScriptRewriter =
+			new JournalTemplateScriptRewriter(new JSONFactoryImpl());
+
+		DDMForm ddmForm = new DDMForm();
+
+		ddmForm.addDDMFormField(
+			_createDDMFormField(
+				"Document", DDMFormFieldTypeConstants.DOCUMENT_LIBRARY));
+		ddmForm.addDDMFormField(
+			_createDDMFormField("Image", DDMFormFieldTypeConstants.IMAGE));
+
+		JournalTemplateScriptRewriter.Result result =
+			journalTemplateScriptRewriter.rewrite(
+				HashMapBuilder.put(
+					"document", 1L
+				).put(
+					"image", 2L
+				).build(),
+				ddmForm, Collections.emptyMap(), null, 1,
+				(ddmFormField, objectDefinitionId) -> null,
+				"<#if (Image.getData())??><img src=\"${Image.getData()}\">" +
+					"</#if><a href=\"${Document.getData()}\"></a>",
+				RandomTestUtil.randomString());
+
+		Assert.assertEquals(
+			StringBundler.concat(
+				"<#if (.vars[\"ObjectField_2#fileURL\"].getData())??>",
+				"<img src=\"${.vars[\"ObjectField_2#fileURL\"].getData()}\">",
+				"</#if><a href=\"${.vars[\"ObjectField_1#downloadURL\"].",
+				"getData()}\"></a>"),
+			result.getScript());
 	}
 
 	@Test
@@ -179,7 +214,8 @@ public class JournalTemplateScriptRewriterTest {
 
 		JournalTemplateScriptRewriter.Result result =
 			journalTemplateScriptRewriter.rewrite(
-				ddmForm, Collections.emptyMap(), null, 1,
+				Collections.emptyMap(), ddmForm, Collections.emptyMap(), null,
+				1,
 				(ddmFormField, objectDefinitionId) -> new RepeatableGroup(
 					2, "structureLinks", "/c/structures"),
 				StringBundler.concat(
@@ -277,7 +313,8 @@ public class JournalTemplateScriptRewriterTest {
 
 		JournalTemplateScriptRewriter.Result result =
 			journalTemplateScriptRewriter.rewrite(
-				ddmForm, Collections.emptyMap(), null, 1,
+				Collections.emptyMap(), ddmForm, Collections.emptyMap(), null,
+				1,
 				(ddmFormField, objectDefinitionId) -> {
 					String fieldReference = ddmFormField.getFieldReference();
 
