@@ -9,19 +9,26 @@ import com.liferay.cms.migration.web.internal.migration.CMSMigrationContext;
 import com.liferay.cms.migration.web.internal.migration.CMSMigrationLayoutUtil;
 import com.liferay.cms.migration.web.internal.migration.CMSMigrationReport;
 import com.liferay.cms.migration.web.internal.migration.reference.JournalArticleTagRewriter;
+import com.liferay.cms.migration.web.internal.migration.reference.ModelCallRewriter;
+import com.liferay.cms.migration.web.internal.migration.reference.ServiceCallRewriter;
 import com.liferay.fragment.model.FragmentEntry;
 import com.liferay.fragment.model.FragmentEntryLink;
 import com.liferay.fragment.service.FragmentEntryLinkLocalService;
 import com.liferay.fragment.service.FragmentEntryLocalService;
+import com.liferay.journal.model.JournalArticle;
 import com.liferay.petra.string.StringBundler;
 import com.liferay.petra.string.StringPool;
 import com.liferay.portal.kernel.model.Layout;
+import com.liferay.portal.kernel.util.SetUtil;
+import com.liferay.portal.kernel.util.StringUtil;
 import com.liferay.portal.kernel.util.Validator;
 import com.liferay.portal.kernel.workflow.WorkflowConstants;
 
 import java.util.Date;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * @author Albert Gomes Cabral
@@ -30,10 +37,14 @@ public class FragmentEntryMigrator {
 
 	public FragmentEntryMigrator(
 		FragmentEntryLinkLocalService fragmentEntryLinkLocalService,
-		FragmentEntryLocalService fragmentEntryLocalService) {
+		FragmentEntryLocalService fragmentEntryLocalService,
+		ModelCallRewriter modelCallRewriter,
+		ServiceCallRewriter serviceCallRewriter) {
 
 		_fragmentEntryLinkLocalService = fragmentEntryLinkLocalService;
 		_fragmentEntryLocalService = fragmentEntryLocalService;
+		_modelCallRewriter = modelCallRewriter;
+		_serviceCallRewriter = serviceCallRewriter;
 	}
 
 	public void migrate(CMSMigrationContext cmsMigrationContext) {
@@ -110,6 +121,64 @@ public class FragmentEntryMigrator {
 		}
 	}
 
+	private void _addWarnings(
+		CMSMigrationReport cmsMigrationReport, Set<String> entries,
+		String messagePrefix, String script) {
+
+		Set<String> changedMethodNames =
+			_modelCallRewriter.getChangedMethodNames(
+				JournalArticle.class.getName(), entries, script);
+
+		if (SetUtil.isNotEmpty(changedMethodNames)) {
+			cmsMigrationReport.addWarning(
+				StringBundler.concat(
+					messagePrefix, "calls ",
+					StringUtil.merge(
+						changedMethodNames, StringPool.COMMA_AND_SPACE),
+					" on web content articles, which returns a different ",
+					"value for object entries, so it must be reviewed"));
+		}
+
+		Set<String> unsupportedMethodNames =
+			_modelCallRewriter.getUnsupportedMethodNames(
+				JournalArticle.class.getName(), entries, script);
+
+		if (SetUtil.isNotEmpty(unsupportedMethodNames)) {
+			cmsMigrationReport.addWarning(
+				StringBundler.concat(
+					messagePrefix, "calls ",
+					StringUtil.merge(
+						unsupportedMethodNames, StringPool.COMMA_AND_SPACE),
+					" on web content articles, which object entries do not ",
+					"support, so it must be adapted to object entries"));
+		}
+
+		Set<String> unsupportedServiceCalls =
+			_serviceCallRewriter.getUnsupportedServiceCalls(script);
+
+		if (SetUtil.isNotEmpty(unsupportedServiceCalls)) {
+			cmsMigrationReport.addWarning(
+				StringBundler.concat(
+					messagePrefix, "calls ",
+					StringUtil.merge(
+						unsupportedServiceCalls, StringPool.COMMA_AND_SPACE),
+					", which has no replacement for object entries, so it ",
+					"must be adapted to object entries"));
+		}
+
+		Set<String> customServiceClassNames =
+			_serviceCallRewriter.getCustomServiceClassNames(script);
+
+		if (SetUtil.isNotEmpty(customServiceClassNames)) {
+			cmsMigrationReport.addWarning(
+				StringBundler.concat(
+					messagePrefix, "uses the custom service ",
+					StringUtil.merge(
+						customServiceClassNames, StringPool.COMMA_AND_SPACE),
+					", so it must be reviewed"));
+		}
+	}
+
 	private String _getFragmentEntryLabel(FragmentEntry fragmentEntry) {
 		return StringBundler.concat(
 			"\"", fragmentEntry.getName(), "\" (",
@@ -151,7 +220,7 @@ public class FragmentEntryMigrator {
 				" on the page ", description, StringPool.SPACE);
 
 			if (_migrateFragmentEntryLink(
-					cmsMigrationContext, fragmentEntryLink)) {
+					cmsMigrationContext, fragmentEntryLink, messagePrefix)) {
 
 				cmsMigrationReport.addWarning(
 					StringBundler.concat(
@@ -183,7 +252,8 @@ public class FragmentEntryMigrator {
 		}
 
 		if (_isPropagated(fragmentEntryLink) ||
-			_migrateFragmentEntryLink(cmsMigrationContext, fragmentEntryLink)) {
+			_migrateFragmentEntryLink(
+				cmsMigrationContext, fragmentEntryLink, null)) {
 
 			layoutsCounts.merge(fragmentEntry, 1, Integer::sum);
 		}
@@ -194,7 +264,11 @@ public class FragmentEntryMigrator {
 			FragmentEntry fragmentEntry)
 		throws Exception {
 
-		String html = _rewrite(cmsMigrationContext, fragmentEntry.getHtml());
+		String html = _rewrite(
+			cmsMigrationContext, fragmentEntry.getHtml(),
+			StringBundler.concat(
+				"The fragment ", _getFragmentEntryLabel(fragmentEntry),
+				StringPool.SPACE));
 
 		if (html == null) {
 			return;
@@ -212,10 +286,10 @@ public class FragmentEntryMigrator {
 
 	private boolean _migrateFragmentEntryLink(
 		CMSMigrationContext cmsMigrationContext,
-		FragmentEntryLink fragmentEntryLink) {
+		FragmentEntryLink fragmentEntryLink, String messagePrefix) {
 
 		String html = _rewrite(
-			cmsMigrationContext, fragmentEntryLink.getHtml());
+			cmsMigrationContext, fragmentEntryLink.getHtml(), messagePrefix);
 
 		if (html == null) {
 			return false;
@@ -231,18 +305,39 @@ public class FragmentEntryMigrator {
 	}
 
 	private String _rewrite(
-		CMSMigrationContext cmsMigrationContext, String html) {
+		CMSMigrationContext cmsMigrationContext, String html,
+		String messagePrefix) {
 
 		JournalArticleTagRewriter.Result result =
-			_journalArticleTagRewriter.rewrite(html);
+			_journalArticleTagRewriter.rewrite(
+				_serviceCallRewriter.rewrite(null, html));
 
-		if (html.equals(result.getScript())) {
+		Set<String> entries = new LinkedHashSet<>();
+
+		for (String entry : result.getEntries()) {
+			if (entry.matches("\\w+")) {
+				entries.add(entry);
+			}
+		}
+
+		String script = _serviceCallRewriter.removeUnusedServiceVariables(
+			html,
+			_modelCallRewriter.rewrite(
+				JournalArticle.class.getName(), entries, result.getScript()));
+
+		if (html.equals(script)) {
 			return null;
 		}
 
+		if (messagePrefix != null) {
+			_addWarnings(
+				cmsMigrationContext.getCMSMigrationReport(), entries,
+				messagePrefix, script);
+		}
+
 		return _journalArticleTagRewriter.setTemplateEntryIds(
-			cmsMigrationContext.getDefaultTemplateEntryIds(),
-			result.getScript(), cmsMigrationContext.getTemplateEntryIds());
+			cmsMigrationContext.getDefaultTemplateEntryIds(), script,
+			cmsMigrationContext.getTemplateEntryIds());
 	}
 
 	private final Map<Long, String> _descriptions = new LinkedHashMap<>();
@@ -250,5 +345,7 @@ public class FragmentEntryMigrator {
 	private final FragmentEntryLocalService _fragmentEntryLocalService;
 	private final JournalArticleTagRewriter _journalArticleTagRewriter =
 		new JournalArticleTagRewriter();
+	private final ModelCallRewriter _modelCallRewriter;
+	private final ServiceCallRewriter _serviceCallRewriter;
 
 }
