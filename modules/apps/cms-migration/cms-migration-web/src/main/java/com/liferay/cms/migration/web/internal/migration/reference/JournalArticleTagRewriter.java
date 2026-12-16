@@ -103,6 +103,7 @@ public class JournalArticleTagRewriter {
 							entry, matcher.group(1) == null,
 							templateEntryId))));
 
+			result._entries.add(entry);
 			result._rewritten = true;
 
 			squareBracket = squareBracket || (matcher.group(1) == null);
@@ -155,6 +156,10 @@ public class JournalArticleTagRewriter {
 
 	public static class Result {
 
+		public Set<String> getEntries() {
+			return _entries;
+		}
+
 		public String getScript() {
 			return _script;
 		}
@@ -164,6 +169,7 @@ public class JournalArticleTagRewriter {
 		}
 
 		private boolean _defaultTemplate;
+		private final Set<String> _entries = new LinkedHashSet<>();
 		private boolean _rewritten;
 		private String _script;
 

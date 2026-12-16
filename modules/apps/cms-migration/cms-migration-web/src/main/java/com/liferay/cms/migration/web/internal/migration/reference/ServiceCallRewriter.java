@@ -338,8 +338,11 @@ public class ServiceCallRewriter {
 		"(?:[^,()\"']|\"[^\"]*\"|'[^']*'|\\([^()]*\\))+?";
 
 	private static final Pattern _emptyAssignmentPattern = Pattern.compile(
-		"(?m)^[ \\t]*<#(?:assign|global|local)\\s*/?>[ \\t]*\\r?\\n|" +
-			"<#(?:assign|global|local)\\s*/?>");
+		StringBundler.concat(
+			"(?m)^[ \\t]*(?:<#(?:assign|global|local)\\s*/?>|",
+			"\\[#(?:assign|global|local)\\s*/?\\])[ \\t]*\\r?\\n|",
+			"<#(?:assign|global|local)\\s*/?>|",
+			"\\[#(?:assign|global|local)\\s*/?\\]"));
 	private static final Pattern _serviceVariablePattern = Pattern.compile(
 		StringBundler.concat(
 			_BOUNDARY,

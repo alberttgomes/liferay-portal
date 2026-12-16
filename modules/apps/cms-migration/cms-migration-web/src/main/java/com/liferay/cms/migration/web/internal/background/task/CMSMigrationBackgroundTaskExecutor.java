@@ -40,7 +40,9 @@ import com.liferay.cms.migration.web.internal.migration.reference.InfoItemRefere
 import com.liferay.cms.migration.web.internal.migration.reference.JSONReferenceRewriter;
 import com.liferay.cms.migration.web.internal.migration.reference.JournalTemplateScriptRewriter;
 import com.liferay.cms.migration.web.internal.migration.reference.LayoutReferenceRewriter;
+import com.liferay.cms.migration.web.internal.migration.reference.ModelCallRewriter;
 import com.liferay.cms.migration.web.internal.migration.reference.PortletReferenceRewriter;
+import com.liferay.cms.migration.web.internal.migration.reference.ServiceCallRewriter;
 import com.liferay.cms.migration.web.internal.migration.reference.SiteNavigationMenuItemReferenceRewriter;
 import com.liferay.cms.migration.web.internal.migration.reference.WidgetTemplateScriptRewriter;
 import com.liferay.cms.migration.web.internal.migration.structure.ObjectDefinitionMigrator;
@@ -481,7 +483,9 @@ public class CMSMigrationBackgroundTaskExecutor
 			_depotEntryGroupRelLocalService, displayPageTemplateMigrator,
 			fileEntryMigrator, folderMigrator,
 			new FragmentEntryMigrator(
-				_fragmentEntryLinkLocalService, _fragmentEntryLocalService),
+				_fragmentEntryLinkLocalService, _fragmentEntryLocalService,
+				new ModelCallRewriter(_jsonFactory),
+				new ServiceCallRewriter(_jsonFactory)),
 			friendlyURLMapper, _groupLocalService, htmlReferenceRewriter,
 			journalArticleMigrator, journalTemplateMigrator,
 			_layoutLocalService, layoutReferenceRewriter,

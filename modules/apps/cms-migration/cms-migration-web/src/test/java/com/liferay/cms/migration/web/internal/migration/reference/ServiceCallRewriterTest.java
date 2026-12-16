@@ -72,4 +72,24 @@ public class ServiceCallRewriterTest {
 			serviceCallRewriter.getUnsupportedServiceCalls(script));
 	}
 
+	@Test
+	public void testRewriteWhenSquareBracketSyntaxIsUsed() throws Exception {
+		ServiceCallRewriter serviceCallRewriter = new ServiceCallRewriter(
+			new JSONFactoryImpl());
+
+		String originalScript = StringBundler.concat(
+			"[#assign journalArticleLocalService = serviceLocator.findService(",
+			"\"com.liferay.journal.service.JournalArticleLocalService\") /]\n",
+			"[#list entries as entry][#assign journalArticle = ",
+			"journalArticleLocalService.getLatestArticle(entry.getClassPK()) ",
+			"/][/#list]");
+
+		Assert.assertEquals(
+			"[#list entries as entry][#assign journalArticle = " +
+				"entry.getAssetRenderer().getAssetObject() /][/#list]",
+			serviceCallRewriter.removeUnusedServiceVariables(
+				originalScript,
+				serviceCallRewriter.rewrite(null, originalScript)));
+	}
+
 }
