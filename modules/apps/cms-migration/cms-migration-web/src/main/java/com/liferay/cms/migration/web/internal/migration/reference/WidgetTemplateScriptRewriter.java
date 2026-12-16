@@ -7,7 +7,6 @@ package com.liferay.cms.migration.web.internal.migration.reference;
 
 import com.liferay.cms.migration.web.internal.migration.structure.CMSMigrationDDMFormFieldUtil;
 import com.liferay.object.model.ObjectDefinition;
-import com.liferay.object.model.ObjectEntry;
 import com.liferay.petra.string.CharPool;
 import com.liferay.petra.string.StringBundler;
 import com.liferay.petra.string.StringPool;
@@ -51,14 +50,11 @@ public class WidgetTemplateScriptRewriter {
 				"/dependencies/get_object_entry_file_entry_url.ftl");
 		_modelsJSONObject = jsonObject.getJSONObject("models");
 
+		_modelCallRewriter = new ModelCallRewriter(jsonFactory);
 		_serviceCallRewriter = new ServiceCallRewriter(jsonFactory);
 
 		for (Method method : ObjectDefinition.class.getMethods()) {
 			_objectDefinitionMethodNames.add(method.getName());
-		}
-
-		for (Method method : ObjectEntry.class.getMethods()) {
-			_objectEntryMethodNames.add(method.getName());
 		}
 	}
 
@@ -89,7 +85,7 @@ public class WidgetTemplateScriptRewriter {
 
 			String from = replacementJSONObject.getString("from");
 
-			if (from.contains(_PLACEHOLDER_ENTRY)) {
+			if (from.contains("[$ENTRY$]")) {
 				continue;
 			}
 
@@ -121,7 +117,7 @@ public class WidgetTemplateScriptRewriter {
 			}
 		}
 
-		script = _replaceModelCalls(expressions, replacementsJSONArray, script);
+		script = _modelCallRewriter.rewrite(className, expressions, script);
 
 		Set<String> valuesVariableNames = new LinkedHashSet<>();
 
@@ -150,26 +146,12 @@ public class WidgetTemplateScriptRewriter {
 				_getObjectEntryFieldValueFunction, StringPool.NEW_LINE, script);
 		}
 
-		Set<String> changedMethodNames = JSONUtil.toStringSet(
-			jsonObject.getJSONArray("changedMethodNames"));
-
-		for (String expression : expressions) {
-			Pattern pattern = Pattern.compile(
-				_REGEX_BOUNDARY + Pattern.quote(expression) + "\\.(\\w+)\\(");
-
-			Matcher matcher = pattern.matcher(script);
-
-			while (matcher.find()) {
-				String methodName = matcher.group(1);
-
-				if (changedMethodNames.contains(methodName)) {
-					result._changedMethodNames.add(methodName);
-				}
-				else if (!_objectEntryMethodNames.contains(methodName)) {
-					result._unsupportedMethodNames.add(methodName);
-				}
-			}
-		}
+		result._changedMethodNames.addAll(
+			_modelCallRewriter.getChangedMethodNames(
+				className, expressions, script));
+		result._unsupportedMethodNames.addAll(
+			_modelCallRewriter.getUnsupportedMethodNames(
+				className, expressions, script));
 
 		script = _serviceCallRewriter.removeUnusedServiceVariables(
 			originalScript, script);
@@ -271,23 +253,6 @@ public class WidgetTemplateScriptRewriter {
 		}
 
 		return expressions;
-	}
-
-	private String _getPropertyName(String expression, String from) {
-		String prefix = expression + ".get";
-
-		if (!from.startsWith(prefix) ||
-			!from.endsWith(
-				StringPool.OPEN_PARENTHESIS + StringPool.CLOSE_PARENTHESIS)) {
-
-			return null;
-		}
-
-		String name = from.substring(prefix.length(), from.length() - 2);
-
-		return StringBundler.concat(
-			expression, StringPool.PERIOD,
-			StringUtil.toLowerCase(name.substring(0, 1)), name.substring(1));
 	}
 
 	private int _getStringEnd(String script, int start) {
@@ -638,45 +603,6 @@ public class WidgetTemplateScriptRewriter {
 		return sb.toString();
 	}
 
-	private String _replaceModelCalls(
-		Set<String> expressions, JSONArray replacementsJSONArray,
-		String script) {
-
-		for (String expression : expressions) {
-			for (int i = 0; i < replacementsJSONArray.length(); i++) {
-				JSONObject replacementJSONObject =
-					replacementsJSONArray.getJSONObject(i);
-
-				String from = replacementJSONObject.getString("from");
-
-				if (!from.contains(_PLACEHOLDER_ENTRY)) {
-					continue;
-				}
-
-				from = StringUtil.replace(from, _PLACEHOLDER_ENTRY, expression);
-
-				String to = Matcher.quoteReplacement(
-					StringUtil.replace(
-						replacementJSONObject.getString("to"),
-						_PLACEHOLDER_ENTRY, expression));
-
-				script = script.replaceAll(
-					_REGEX_BOUNDARY + Pattern.quote(from), to);
-
-				String propertyName = _getPropertyName(expression, from);
-
-				if (propertyName != null) {
-					script = script.replaceAll(
-						_REGEX_BOUNDARY + Pattern.quote(propertyName) +
-							"(?![\\w(])",
-						to);
-				}
-			}
-		}
-
-		return script;
-	}
-
 	private String _replaceRelatedModelCalls(
 		String className, Set<String> expressions, String methodCall,
 		Result result, String script) {
@@ -701,11 +627,8 @@ public class WidgetTemplateScriptRewriter {
 			}
 		}
 
-		JSONObject jsonObject = _modelsJSONObject.getJSONObject(className);
-
-		script = _replaceModelCalls(
-			relatedExpressions, jsonObject.getJSONArray("replacements"),
-			script);
+		script = _modelCallRewriter.rewrite(
+			className, relatedExpressions, script);
 
 		for (String relatedExpression : relatedExpressions) {
 			Pattern pattern = Pattern.compile(
@@ -725,8 +648,6 @@ public class WidgetTemplateScriptRewriter {
 
 		return script;
 	}
-
-	private static final String _PLACEHOLDER_ENTRY = "[$ENTRY$]";
 
 	private static final String _REGEX_BOUNDARY = "(?<![\\w.])";
 
@@ -750,10 +671,10 @@ public class WidgetTemplateScriptRewriter {
 	private final String _getObjectEntryFileEntryURLFunction;
 	private final JournalArticleTagRewriter _journalArticleTagRewriter =
 		new JournalArticleTagRewriter();
+	private final ModelCallRewriter _modelCallRewriter;
 	private final JSONObject _modelsJSONObject;
 	private final Set<String> _objectDefinitionMethodNames =
 		new LinkedHashSet<>();
-	private final Set<String> _objectEntryMethodNames = new LinkedHashSet<>();
 	private final ServiceCallRewriter _serviceCallRewriter;
 
 }
