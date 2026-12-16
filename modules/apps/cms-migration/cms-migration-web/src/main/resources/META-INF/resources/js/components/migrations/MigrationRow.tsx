@@ -17,7 +17,7 @@ import {IMigration} from '../../types/Migration';
 import MigrationCounts from './MigrationCounts';
 import MigrationMessages from './MigrationMessages';
 import MigrationProgress from './MigrationProgress';
-import URLMappings from './URLMappings';
+import URLMappings from './url_mappings/URLMappings';
 
 interface IProps {
 	migration: IMigration;

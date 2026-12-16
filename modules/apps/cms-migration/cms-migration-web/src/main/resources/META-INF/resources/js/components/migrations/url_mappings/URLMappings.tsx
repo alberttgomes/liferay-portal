@@ -12,7 +12,7 @@ import {useSessionState} from 'frontend-js-components-web';
 import {createResourceURL, fetch, sub} from 'frontend-js-web';
 import React, {useEffect, useState} from 'react';
 
-import {IURLMapping, IURLMappings} from '../../types/Migration';
+import {IURLMapping, IURLMappings} from '../../../types/Migration';
 
 const PAGE_SIZES = [{label: 20}, {label: 50}, {label: 100}];
 
