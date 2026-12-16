@@ -3,7 +3,6 @@
  * SPDX-License-Identifier: LGPL-2.1-or-later OR LicenseRef-Liferay-DXP-EULA-2.0.0-2023-06
  */
 
-import ClayLabel from '@clayui/label';
 import ClayLoadingIndicator from '@clayui/loading-indicator';
 import {ClayPaginationBarWithBasicItems} from '@clayui/pagination-bar';
 import ClayPanel from '@clayui/panel';
@@ -13,6 +12,7 @@ import {createResourceURL, fetch, sub} from 'frontend-js-web';
 import React, {useEffect, useState} from 'react';
 
 import {IURLMapping, IURLMappings} from '../../../types/Migration';
+import URLMappingRow from './URLMappingRow';
 
 const PAGE_SIZES = [{label: 20}, {label: 50}, {label: 100}];
 
@@ -146,44 +146,12 @@ export default function URLMappings({
 							</ClayTable.Head>
 
 							<ClayTable.Body>
-								{items.map(
-									(
-										{
-											actionRequired,
-											newURL,
-											oldURL,
-											statusLabel,
-											type,
-										},
-										index
-									) => (
-										<ClayTable.Row key={index}>
-											<ClayTable.Cell className="text-nowrap">
-												{type}
-											</ClayTable.Cell>
-
-											<ClayTable.Cell className="text-break">
-												{oldURL}
-											</ClayTable.Cell>
-
-											<ClayTable.Cell className="text-break">
-												{newURL}
-											</ClayTable.Cell>
-
-											<ClayTable.Cell>
-												<ClayLabel
-													displayType={
-														actionRequired
-															? 'warning'
-															: 'secondary'
-													}
-												>
-													{statusLabel}
-												</ClayLabel>
-											</ClayTable.Cell>
-										</ClayTable.Row>
-									)
-								)}
+								{items.map((urlMapping, index) => (
+									<URLMappingRow
+										key={index}
+										urlMapping={urlMapping}
+									/>
+								))}
 							</ClayTable.Body>
 						</ClayTable>
 					)}
