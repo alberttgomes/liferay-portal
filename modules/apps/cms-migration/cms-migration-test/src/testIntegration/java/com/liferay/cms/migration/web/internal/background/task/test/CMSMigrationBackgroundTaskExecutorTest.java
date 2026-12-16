@@ -46,9 +46,14 @@ import com.liferay.dynamic.data.mapping.test.util.DDMFormTestUtil;
 import com.liferay.dynamic.data.mapping.test.util.DDMStructureTestUtil;
 import com.liferay.dynamic.data.mapping.test.util.DDMTemplateTestUtil;
 import com.liferay.dynamic.data.mapping.util.DDMUtil;
+import com.liferay.fragment.configuration.FragmentServiceConfiguration;
 import com.liferay.fragment.constants.FragmentConstants;
+import com.liferay.fragment.model.FragmentCollection;
+import com.liferay.fragment.model.FragmentEntry;
 import com.liferay.fragment.model.FragmentEntryLink;
+import com.liferay.fragment.service.FragmentCollectionLocalService;
 import com.liferay.fragment.service.FragmentEntryLinkLocalService;
+import com.liferay.fragment.service.FragmentEntryLocalService;
 import com.liferay.friendly.url.model.FriendlyURLEntry;
 import com.liferay.friendly.url.service.FriendlyURLEntryLocalService;
 import com.liferay.info.item.renderer.InfoItemRendererRegistry;
@@ -107,6 +112,7 @@ import com.liferay.petra.lang.SafeCloseable;
 import com.liferay.petra.string.StringBundler;
 import com.liferay.petra.string.StringPool;
 import com.liferay.portal.background.task.service.BackgroundTaskLocalService;
+import com.liferay.portal.configuration.test.util.CompanyConfigurationTemporarySwapper;
 import com.liferay.portal.configuration.test.util.ConfigurationTemporarySwapper;
 import com.liferay.portal.configuration.test.util.ConfigurationTestUtil;
 import com.liferay.portal.kernel.backgroundtask.BackgroundTask;
@@ -4159,6 +4165,104 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 	}
 
 	@Test
+	public void testExecuteWithRewritePagesAndFragmentRenderingWebContentWhenChangesArePropagated()
+		throws Exception {
+
+		JournalArticle journalArticle = JournalTestUtil.addArticle(
+			_group.getGroupId(),
+			JournalFolderConstants.DEFAULT_PARENT_FOLDER_ID);
+
+		ServiceContext serviceContext =
+			ServiceContextTestUtil.getServiceContext(_group.getGroupId());
+
+		FragmentCollection fragmentCollection =
+			_fragmentCollectionLocalService.addFragmentCollection(
+				null, TestPropsValues.getUserId(), _group.getGroupId(),
+				RandomTestUtil.randomString(), StringPool.BLANK,
+				serviceContext);
+
+		String html = StringBundler.concat(
+			"[#list collectionObjectList as item]",
+			"[@liferay_journal[\"journal-article\"]\n\tarticleId=",
+			"item.getArticleId()\n\tgroupId=item.getGroupId()\n\t",
+			"ddmTemplateKey=\"", journalArticle.getDDMTemplateKey(),
+			"\"\n/][/#list]");
+
+		FragmentEntry fragmentEntry =
+			_fragmentEntryLocalService.addFragmentEntry(
+				null, TestPropsValues.getUserId(), _group.getGroupId(),
+				fragmentCollection.getFragmentCollectionId(),
+				RandomTestUtil.randomString(), RandomTestUtil.randomString(),
+				StringPool.BLANK, html, StringPool.BLANK, false,
+				StringPool.BLANK, null, 0, false, false,
+				FragmentConstants.TYPE_COMPONENT, null,
+				WorkflowConstants.STATUS_APPROVED, serviceContext);
+
+		Layout layout1 = LayoutTestUtil.addTypeContentLayout(_group);
+
+		FragmentEntryLink fragmentEntryLink1 = _addFragmentEntryLink(
+			fragmentEntry, html, layout1, serviceContext);
+
+		Layout layout2 = LayoutTestUtil.addTypeContentLayout(_group);
+
+		FragmentEntryLink fragmentEntryLink2 = _addFragmentEntryLink(
+			fragmentEntry, html, layout2, serviceContext);
+
+		try (CompanyConfigurationTemporarySwapper
+				companyConfigurationTemporarySwapper =
+					new CompanyConfigurationTemporarySwapper(
+						_group.getCompanyId(),
+						FragmentServiceConfiguration.class.getName(),
+						HashMapDictionaryBuilder.<String, Object>put(
+							"propagateChanges", true
+						).build())) {
+
+			BackgroundTaskResult backgroundTaskResult = _execute(
+				_group.getGroupId(), true);
+
+			_assertSuccessful(backgroundTaskResult);
+
+			String statusMessage = backgroundTaskResult.getStatusMessage();
+
+			Assert.assertFalse(
+				statusMessage,
+				statusMessage.contains("Unable to migrate the fragment"));
+			Assert.assertTrue(
+				statusMessage,
+				statusMessage.contains(
+					StringBundler.concat(
+						"(", fragmentEntry.getFragmentEntryKey(),
+						") displayed web content articles with their Web ",
+						"Content templates and was changed to display the ",
+						"migrated web content articles on 2 pages, so it must ",
+						"be reviewed")));
+		}
+
+		fragmentEntry = _fragmentEntryLocalService.getFragmentEntry(
+			fragmentEntry.getFragmentEntryId());
+
+		html = fragmentEntry.getHtml();
+
+		Assert.assertFalse(html, html.contains("liferay_journal"));
+
+		fragmentEntryLink1 =
+			_fragmentEntryLinkLocalService.getFragmentEntryLink(
+				fragmentEntryLink1.getFragmentEntryLinkId());
+
+		html = fragmentEntryLink1.getHtml();
+
+		Assert.assertFalse(html, html.contains("liferay_journal"));
+
+		fragmentEntryLink2 =
+			_fragmentEntryLinkLocalService.getFragmentEntryLink(
+				fragmentEntryLink2.getFragmentEntryLinkId());
+
+		html = fragmentEntryLink2.getHtml();
+
+		Assert.assertFalse(html, html.contains("liferay_journal"));
+	}
+
+	@Test
 	public void testExecuteWithRewritePagesAndImageCustomCSS()
 		throws Exception {
 
@@ -5853,6 +5957,21 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 			ServiceContextTestUtil.getServiceContext(_group.getGroupId()));
 	}
 
+	private FragmentEntryLink _addFragmentEntryLink(
+			FragmentEntry fragmentEntry, String html, Layout layout,
+			ServiceContext serviceContext)
+		throws Exception {
+
+		return _fragmentEntryLinkLocalService.addFragmentEntryLink(
+			null, TestPropsValues.getUserId(), _group.getGroupId(), null,
+			fragmentEntry.getExternalReferenceCode(), null,
+			_segmentsExperienceLocalService.fetchDefaultSegmentsExperienceId(
+				layout.getPlid()),
+			layout.getPlid(), StringPool.BLANK, html, StringPool.BLANK,
+			StringPool.BLANK, StringPool.BLANK, RandomTestUtil.randomString(),
+			0, null, FragmentConstants.TYPE_COMPONENT, serviceContext);
+	}
+
 	private JournalArticle _addJournalArticle(long... assetCategoryIds)
 		throws Exception {
 
@@ -7096,7 +7215,13 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 	private DLURLHelper _dlURLHelper;
 
 	@Inject
+	private FragmentCollectionLocalService _fragmentCollectionLocalService;
+
+	@Inject
 	private FragmentEntryLinkLocalService _fragmentEntryLinkLocalService;
+
+	@Inject
+	private FragmentEntryLocalService _fragmentEntryLocalService;
 
 	@Inject
 	private FriendlyURLEntryLocalService _friendlyURLEntryLocalService;

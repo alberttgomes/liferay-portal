@@ -14,15 +14,14 @@ import com.liferay.fragment.model.FragmentEntryLink;
 import com.liferay.fragment.service.FragmentEntryLinkLocalService;
 import com.liferay.fragment.service.FragmentEntryLocalService;
 import com.liferay.petra.string.StringBundler;
+import com.liferay.petra.string.StringPool;
 import com.liferay.portal.kernel.model.Layout;
 import com.liferay.portal.kernel.util.Validator;
 import com.liferay.portal.kernel.workflow.WorkflowConstants;
 
 import java.util.Date;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.Set;
 
 /**
  * @author Albert Gomes Cabral
@@ -40,7 +39,7 @@ public class FragmentEntryMigrator {
 	public void migrate(CMSMigrationContext cmsMigrationContext) {
 		CMSMigrationReport cmsMigrationReport =
 			cmsMigrationContext.getCMSMigrationReport();
-		Set<Long> fragmentEntryIds = new HashSet<>();
+		Map<FragmentEntry, Integer> layoutsCounts = new LinkedHashMap<>();
 
 		for (Map.Entry<Long, String> entry : _descriptions.entrySet()) {
 			FragmentEntryLink fragmentEntryLink =
@@ -53,16 +52,40 @@ public class FragmentEntryMigrator {
 
 			try {
 				_migrate(
-					cmsMigrationContext, entry.getValue(), fragmentEntryIds,
-					fragmentEntryLink);
+					cmsMigrationContext, entry.getValue(), fragmentEntryLink,
+					layoutsCounts);
 			}
 			catch (Exception exception) {
 				cmsMigrationReport.addError(
 					StringBundler.concat(
 						"Unable to migrate the fragment ",
-						_getLabel(fragmentEntryLink), " on the page ",
-						entry.getValue(), ": ", exception.getMessage()));
+						_getFragmentEntryLinkLabel(fragmentEntryLink),
+						" on the page ", entry.getValue(), ": ",
+						exception.getMessage()));
 			}
+		}
+
+		for (Map.Entry<FragmentEntry, Integer> entry :
+				layoutsCounts.entrySet()) {
+
+			int layoutsCount = entry.getValue();
+
+			if (layoutsCount == 0) {
+				continue;
+			}
+
+			String messageSuffix = " pages, so it must be reviewed";
+
+			if (layoutsCount == 1) {
+				messageSuffix = " page, so it must be reviewed";
+			}
+
+			cmsMigrationReport.addWarning(
+				StringBundler.concat(
+					"The fragment ", _getFragmentEntryLabel(entry.getKey()),
+					" displayed web content articles with their Web Content ",
+					"templates and was changed to display the migrated web ",
+					"content articles on ", layoutsCount, messageSuffix));
 		}
 
 		_descriptions.clear();
@@ -87,38 +110,61 @@ public class FragmentEntryMigrator {
 		}
 	}
 
-	private String _getLabel(FragmentEntryLink fragmentEntryLink) {
+	private String _getFragmentEntryLabel(FragmentEntry fragmentEntry) {
+		return StringBundler.concat(
+			"\"", fragmentEntry.getName(), "\" (",
+			fragmentEntry.getFragmentEntryKey(), ")");
+	}
+
+	private String _getFragmentEntryLinkLabel(
+		FragmentEntryLink fragmentEntryLink) {
+
 		FragmentEntry fragmentEntry = fragmentEntryLink.fetchFragmentEntry();
 
 		if (fragmentEntry == null) {
 			return String.valueOf(fragmentEntryLink.getFragmentEntryLinkId());
 		}
 
-		return StringBundler.concat(
-			"\"", fragmentEntry.getName(), "\" (",
-			fragmentEntry.getFragmentEntryKey(), ")");
+		return _getFragmentEntryLabel(fragmentEntry);
+	}
+
+	private boolean _isPropagated(FragmentEntryLink fragmentEntryLink) {
+		String html = fragmentEntryLink.getHtml();
+
+		return !html.contains("liferay_journal");
 	}
 
 	private void _migrate(
 			CMSMigrationContext cmsMigrationContext, String description,
-			Set<Long> fragmentEntryIds, FragmentEntryLink fragmentEntryLink)
+			FragmentEntryLink fragmentEntryLink,
+			Map<FragmentEntry, Integer> layoutsCounts)
 		throws Exception {
-
-		String html = _rewrite(
-			cmsMigrationContext, fragmentEntryLink.getHtml());
-
-		if (html == null) {
-			return;
-		}
 
 		CMSMigrationReport cmsMigrationReport =
 			cmsMigrationContext.getCMSMigrationReport();
 
 		FragmentEntry fragmentEntry = fragmentEntryLink.fetchFragmentEntry();
 
-		if ((fragmentEntry != null) &&
-			fragmentEntryIds.add(fragmentEntry.getFragmentEntryId())) {
+		if (fragmentEntry == null) {
+			String messagePrefix = StringBundler.concat(
+				"The fragment ", fragmentEntryLink.getFragmentEntryLinkId(),
+				" on the page ", description, StringPool.SPACE);
 
+			if (_migrateFragmentEntryLink(
+					cmsMigrationContext, fragmentEntryLink)) {
+
+				cmsMigrationReport.addWarning(
+					StringBundler.concat(
+						messagePrefix, "displayed web content articles with ",
+						"their Web Content templates and was changed to ",
+						"display the migrated web content articles, so it ",
+						"must be reviewed"));
+			}
+
+			return;
+		}
+
+		if (layoutsCounts.putIfAbsent(fragmentEntry, 0) == null) {
 			try {
 				_migrateFragmentEntry(cmsMigrationContext, fragmentEntry);
 			}
@@ -126,25 +172,21 @@ public class FragmentEntryMigrator {
 				cmsMigrationReport.addWarning(
 					StringBundler.concat(
 						"Unable to update the fragment ",
-						_getLabel(fragmentEntryLink),
+						_getFragmentEntryLabel(fragmentEntry),
 						", so only the pages that use it were changed: ",
 						exception.getMessage()));
 			}
+
+			fragmentEntryLink =
+				_fragmentEntryLinkLocalService.getFragmentEntryLink(
+					fragmentEntryLink.getFragmentEntryLinkId());
 		}
 
-		fragmentEntryLink.setHtml(html);
-		fragmentEntryLink.setLastPropagationDate(new Date());
+		if (_isPropagated(fragmentEntryLink) ||
+			_migrateFragmentEntryLink(cmsMigrationContext, fragmentEntryLink)) {
 
-		fragmentEntryLink =
-			_fragmentEntryLinkLocalService.updateFragmentEntryLink(
-				fragmentEntryLink);
-
-		cmsMigrationReport.addWarning(
-			StringBundler.concat(
-				"The fragment ", _getLabel(fragmentEntryLink), " on the page ",
-				description, " displayed web content articles with their Web ",
-				"Content templates and was changed to display the migrated ",
-				"web content articles, so it must be reviewed"));
+			layoutsCounts.merge(fragmentEntry, 1, Integer::sum);
+		}
 	}
 
 	private void _migrateFragmentEntry(
@@ -166,6 +208,26 @@ public class FragmentEntryMigrator {
 			fragmentEntry.getIcon(), fragmentEntry.getPreviewFileEntryId(),
 			fragmentEntry.isReadOnly(), fragmentEntry.getTypeOptions(),
 			WorkflowConstants.STATUS_APPROVED);
+	}
+
+	private boolean _migrateFragmentEntryLink(
+		CMSMigrationContext cmsMigrationContext,
+		FragmentEntryLink fragmentEntryLink) {
+
+		String html = _rewrite(
+			cmsMigrationContext, fragmentEntryLink.getHtml());
+
+		if (html == null) {
+			return false;
+		}
+
+		fragmentEntryLink.setHtml(html);
+		fragmentEntryLink.setLastPropagationDate(new Date());
+
+		_fragmentEntryLinkLocalService.updateFragmentEntryLink(
+			fragmentEntryLink);
+
+		return true;
 	}
 
 	private String _rewrite(
