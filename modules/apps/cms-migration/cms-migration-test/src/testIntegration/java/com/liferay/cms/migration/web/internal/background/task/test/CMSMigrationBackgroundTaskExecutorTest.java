@@ -182,6 +182,7 @@ import com.liferay.portal.kernel.util.ContentTypes;
 import com.liferay.portal.kernel.util.GetterUtil;
 import com.liferay.portal.kernel.util.HashMapBuilder;
 import com.liferay.portal.kernel.util.HashMapDictionaryBuilder;
+import com.liferay.portal.kernel.util.HtmlUtil;
 import com.liferay.portal.kernel.util.ListUtil;
 import com.liferay.portal.kernel.util.LocaleThreadLocal;
 import com.liferay.portal.kernel.util.LocaleUtil;
@@ -3061,6 +3062,79 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 		Assert.assertTrue(content, content.contains("class=\"asset-content\""));
 		Assert.assertTrue(
 			content, content.contains("class=\"journal-content-article\""));
+	}
+
+	@Test
+	public void testExecuteWithRewritePagesAndAbstractRenderer()
+		throws Exception {
+
+		BlogsEntry blogsEntry = _blogsEntryLocalService.addEntry(
+			TestPropsValues.getUserId(), RandomTestUtil.randomString(),
+			"<p>" + RandomTestUtil.randomString() + "</p>",
+			ServiceContextTestUtil.getServiceContext(_group.getGroupId()));
+
+		String blogsEntryDescription = StringBundler.concat(
+			RandomTestUtil.randomString(), " < ",
+			RandomTestUtil.randomString());
+
+		blogsEntry.setDescription(blogsEntryDescription);
+
+		blogsEntry = _blogsEntryLocalService.updateBlogsEntry(blogsEntry);
+
+		Locale locale = LocaleUtil.getSiteDefault();
+
+		String journalArticleDescription = RandomTestUtil.randomString();
+
+		JournalArticle journalArticle = JournalTestUtil.addArticle(
+			_group.getGroupId(),
+			JournalFolderConstants.DEFAULT_PARENT_FOLDER_ID,
+			JournalArticleConstants.CLASS_NAME_ID_DEFAULT,
+			HashMapBuilder.put(
+				locale, RandomTestUtil.randomString()
+			).build(),
+			HashMapBuilder.put(
+				locale,
+				"<p><strong>" + journalArticleDescription + "</strong></p>"
+			).build(),
+			HashMapBuilder.put(
+				locale, RandomTestUtil.randomString()
+			).build(),
+			locale, false, true,
+			ServiceContextTestUtil.getServiceContext(_group.getGroupId()));
+
+		Layout layout = LayoutTestUtil.addTypeContentLayout(_group);
+
+		FragmentEntryLink blogsEntryFragmentEntryLink =
+			_addAbstractFragmentEntryLink(
+				BlogsEntry.class.getName(), blogsEntry.getEntryId(),
+				"com.liferay.blogs.web.internal.info.item.renderer." +
+					"BlogsEntryAbstractInfoItemRenderer",
+				layout);
+		FragmentEntryLink journalArticleFragmentEntryLink =
+			_addAbstractFragmentEntryLink(
+				JournalArticle.class.getName(),
+				journalArticle.getResourcePrimKey(),
+				"com.liferay.journal.web.internal.info.item.renderer." +
+					"JournalArticleAbstractInfoItemRenderer",
+				layout);
+
+		_assertSuccessful(_execute(_group.getGroupId(), true));
+
+		String content = _render(
+			_getTemplateEntryId(blogsEntryFragmentEntryLink),
+			_getObjectEntry(
+				"CMS_MIGRATION_BLOGS_ENTRY",
+				"CMS_MIGRATION_BLOGS_ENTRY_" + blogsEntry.getEntryId()));
+
+		Assert.assertTrue(
+			content, content.contains(HtmlUtil.escape(blogsEntryDescription)));
+
+		content = _render(
+			_getTemplateEntryId(journalArticleFragmentEntryLink),
+			_getObjectEntry(journalArticle));
+
+		Assert.assertTrue(content, content.contains(journalArticleDescription));
+		Assert.assertFalse(content, content.contains("strong"));
 	}
 
 	@Test
@@ -6425,6 +6499,34 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 		Assert.assertTrue(GetterUtil.getLong(values.get("file")) > 0);
 	}
 
+	private FragmentEntryLink _addAbstractFragmentEntryLink(
+			String className, long classPK, String infoItemRendererKey,
+			Layout layout)
+		throws Exception {
+
+		return ContentLayoutTestUtil.addFragmentEntryLinkToLayout(
+			JSONUtil.put(
+				_KEY_FREEMARKER_FRAGMENT_ENTRY_PROCESSOR,
+				JSONUtil.put(
+					"itemSelector",
+					JSONUtil.put(
+						"className", className
+					).put(
+						"classPK", String.valueOf(classPK)
+					).put(
+						"template",
+						JSONUtil.put(
+							"infoItemRendererKey", infoItemRendererKey
+						).put(
+							"templateKey", StringPool.BLANK
+						)
+					))
+			).toString(),
+			layout,
+			_segmentsExperienceLocalService.fetchDefaultSegmentsExperienceId(
+				layout.getPlid()));
+	}
+
 	private AssetCategory _addAssetCategory(AssetVocabulary assetVocabulary)
 		throws Exception {
 
@@ -7336,6 +7438,31 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 			friendlyURLEntry.getUrlTitle());
 	}
 
+	private long _getTemplateEntryId(FragmentEntryLink fragmentEntryLink)
+		throws Exception {
+
+		fragmentEntryLink = _fragmentEntryLinkLocalService.getFragmentEntryLink(
+			fragmentEntryLink.getFragmentEntryLinkId());
+
+		JSONObject editableValuesJSONObject = JSONFactoryUtil.createJSONObject(
+			fragmentEntryLink.getEditableValues());
+
+		JSONObject templateJSONObject = editableValuesJSONObject.getJSONObject(
+			_KEY_FREEMARKER_FRAGMENT_ENTRY_PROCESSOR
+		).getJSONObject(
+			"itemSelector"
+		).getJSONObject(
+			"template"
+		);
+
+		Assert.assertEquals(
+			"com.liferay.template.internal.info.item.renderer." +
+				"TemplateInfoItemTemplatedRenderer",
+			templateJSONObject.getString("infoItemRendererKey"));
+
+		return templateJSONObject.getLong("templateKey");
+	}
+
 	private ObjectField _getTextObjectField(String name) {
 		return new TextObjectFieldBuilder(
 		).labelMap(
@@ -7539,14 +7666,20 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 	private String _render(DDMTemplate ddmTemplate, ObjectEntry objectEntry)
 		throws Exception {
 
-		MockHttpServletRequest mockHttpServletRequest =
-			_getMockHttpServletRequest(
-				LayoutTestUtil.addTypeContentLayout(_group));
-
 		TemplateEntry templateEntry =
 			_templateEntryLocalService.getTemplateEntryByExternalReferenceCode(
 				"CMS_MIGRATION_DDM_TEMPLATE_" + ddmTemplate.getTemplateId(),
 				_group.getGroupId());
+
+		return _render(templateEntry.getTemplateEntryId(), objectEntry);
+	}
+
+	private String _render(long templateEntryId, ObjectEntry objectEntry)
+		throws Exception {
+
+		MockHttpServletRequest mockHttpServletRequest =
+			_getMockHttpServletRequest(
+				LayoutTestUtil.addTypeContentLayout(_group));
 
 		InfoItemTemplatedRenderer<ObjectEntry> infoItemTemplatedRenderer =
 			(InfoItemTemplatedRenderer<ObjectEntry>)
@@ -7561,7 +7694,7 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 
 		try {
 			infoItemTemplatedRenderer.render(
-				objectEntry, String.valueOf(templateEntry.getTemplateEntryId()),
+				objectEntry, String.valueOf(templateEntryId),
 				mockHttpServletRequest, mockHttpServletResponse);
 		}
 		finally {
@@ -7708,6 +7841,10 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 			_depotEntry = depotEntry;
 		}
 	}
+
+	private static final String _KEY_FREEMARKER_FRAGMENT_ENTRY_PROCESSOR =
+		"com.liferay.fragment.entry.processor.freemarker." +
+			"FreeMarkerFragmentEntryProcessor";
 
 	private static final String _PID_BLOGS_PORTLET_INSTANCE_CONFIGURATION =
 		"com.liferay.blogs.web.internal.configuration." +
