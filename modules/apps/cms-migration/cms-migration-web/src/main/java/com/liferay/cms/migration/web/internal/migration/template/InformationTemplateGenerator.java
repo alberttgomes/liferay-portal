@@ -10,6 +10,7 @@ import com.liferay.cms.migration.web.internal.migration.CMSMigrationContext;
 import com.liferay.dynamic.data.mapping.constants.DDMTemplateConstants;
 import com.liferay.dynamic.data.mapping.model.DDMTemplate;
 import com.liferay.dynamic.data.mapping.service.DDMTemplateLocalService;
+import com.liferay.object.constants.ObjectFieldConstants;
 import com.liferay.object.model.ObjectDefinition;
 import com.liferay.object.model.ObjectField;
 import com.liferay.object.service.ObjectFieldLocalService;
@@ -91,7 +92,7 @@ public class InformationTemplateGenerator {
 					"dependencies/" + style + ".ftl"),
 				new String[] {
 					"[$COVER_IMAGE_FIELD_ID$]", "[$FILE_FIELD_ID$]",
-					"[$SMALL_IMAGE_FIELD_ID$]"
+					"[$SMALL_IMAGE_FIELD_ID$]", "[$SUMMARY$]"
 				},
 				new String[] {
 					_getFieldId(
@@ -102,7 +103,8 @@ public class InformationTemplateGenerator {
 						CMSMigrationConstants.OBJECT_FIELD_NAME_FILE),
 					_getFieldId(
 						objectDefinition,
-						CMSMigrationConstants.OBJECT_FIELD_NAME_SMALL_IMAGE)
+						CMSMigrationConstants.OBJECT_FIELD_NAME_SMALL_IMAGE),
+					_getSummary(objectDefinition)
 				}),
 			cmsMigrationContext.getServiceContext());
 
@@ -127,6 +129,21 @@ public class InformationTemplateGenerator {
 
 		return StringBundler.concat(
 			"ObjectField_", objectField.getObjectFieldId(), "#fileURL");
+	}
+
+	private String _getSummary(ObjectDefinition objectDefinition) {
+		ObjectField objectField = _objectFieldLocalService.fetchObjectField(
+			objectDefinition.getObjectDefinitionId(),
+			CMSMigrationConstants.OBJECT_FIELD_NAME_DESCRIPTION);
+
+		if ((objectField != null) &&
+			objectField.compareBusinessType(
+				ObjectFieldConstants.BUSINESS_TYPE_RICH_TEXT)) {
+
+			return "htmlUtil.stripHtml(summary)";
+		}
+
+		return "htmlUtil.escape(summary)";
 	}
 
 	private final DDMTemplateLocalService _ddmTemplateLocalService;

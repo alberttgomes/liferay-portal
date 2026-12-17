@@ -23,5 +23,5 @@ migrated entry.
 		</div>
 	</#if>
 
-	${htmlUtil.stripHtml(summary)}
+	${[$SUMMARY$]}
 </div>
