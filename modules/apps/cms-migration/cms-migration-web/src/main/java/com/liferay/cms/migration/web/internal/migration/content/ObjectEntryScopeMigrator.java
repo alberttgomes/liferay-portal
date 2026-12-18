@@ -54,6 +54,7 @@ import java.io.Serializable;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -548,11 +549,13 @@ public class ObjectEntryScopeMigrator {
 			List<String> titleObjectFieldNames)
 		throws PortalException {
 
+		Date modifiedDate = objectEntry.getModifiedDate();
+
 		try {
 			_moveObjectEntry(
-				cmsMigrationContext, Collections.emptySet(), objectDefinition,
-				objectEntry, objectEntryFolderId, objectFields,
-				titleObjectFieldNames);
+				cmsMigrationContext, Collections.emptySet(), modifiedDate,
+				objectDefinition, objectEntry, objectEntryFolderId,
+				objectFields, titleObjectFieldNames);
 		}
 		catch (Exception exception1) {
 			Map<String, String> errorMessages = _getErrorMessages(exception1);
@@ -565,7 +568,7 @@ public class ObjectEntryScopeMigrator {
 
 			try {
 				_moveObjectEntry(
-					cmsMigrationContext, errorMessages.keySet(),
+					cmsMigrationContext, errorMessages.keySet(), modifiedDate,
 					objectDefinition, objectEntry, objectEntryFolderId,
 					objectFields, titleObjectFieldNames);
 			}
@@ -600,7 +603,7 @@ public class ObjectEntryScopeMigrator {
 
 	private void _moveObjectEntry(
 			CMSMigrationContext cmsMigrationContext,
-			Set<String> invalidObjectFieldNames,
+			Set<String> invalidObjectFieldNames, Date modifiedDate,
 			ObjectDefinition objectDefinition, ObjectEntry objectEntry,
 			long objectEntryFolderId, List<ObjectField> objectFields,
 			List<String> titleObjectFieldNames)
@@ -654,6 +657,8 @@ public class ObjectEntryScopeMigrator {
 				_assetCategoryFilter.filter(
 					assetCategoryIds, cmsMigrationContext));
 		}
+
+		serviceContext.setModifiedDate(modifiedDate);
 
 		_objectEntryLocalService.moveObjectEntry(
 			cmsMigrationContext.getUserId(), objectEntry.getObjectEntryId(),
