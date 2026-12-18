@@ -5377,6 +5377,44 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 	}
 
 	@Test
+	public void testExecuteWithSiteScopedObjectDefinitionAndModifiedDate()
+		throws Exception {
+
+		String objectFieldName = "a" + RandomTestUtil.randomString();
+
+		_objectDefinition = _publishSiteScopedObjectDefinition(
+			_getTextObjectField(objectFieldName));
+
+		ObjectEntry objectEntry = _addObjectEntry(
+			_group.getGroupId(), objectFieldName,
+			RandomTestUtil.randomString());
+
+		long time = (System.currentTimeMillis() / Time.SECOND) * Time.SECOND;
+
+		Date modifiedDate = new Date(time - Time.YEAR);
+
+		objectEntry.setModifiedDate(modifiedDate);
+
+		objectEntry = _objectEntryLocalService.updateObjectEntry(objectEntry);
+
+		_assertSuccessful(_executeWithObjectEntries(false, objectFieldName));
+
+		objectEntry = _objectEntryLocalService.getObjectEntry(
+			objectEntry.getObjectEntryId());
+
+		Assert.assertEquals(modifiedDate, objectEntry.getModifiedDate());
+
+		ObjectDefinition objectDefinition =
+			_objectDefinitionLocalService.getObjectDefinition(
+				objectEntry.getObjectDefinitionId());
+
+		AssetEntry assetEntry = _assetEntryLocalService.getEntry(
+			objectDefinition.getClassName(), objectEntry.getObjectEntryId());
+
+		Assert.assertEquals(modifiedDate, assetEntry.getModifiedDate());
+	}
+
+	@Test
 	public void testExecuteWithSiteScopedObjectDefinitionAndObjectRelationship()
 		throws Exception {
 
