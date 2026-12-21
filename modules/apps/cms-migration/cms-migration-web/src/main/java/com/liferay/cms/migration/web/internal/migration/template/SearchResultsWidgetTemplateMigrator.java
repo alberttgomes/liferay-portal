@@ -11,9 +11,11 @@ import com.liferay.cms.migration.web.internal.migration.reference.SearchResultsT
 import com.liferay.dynamic.data.mapping.model.DDMTemplate;
 import com.liferay.dynamic.data.mapping.service.DDMTemplateLocalService;
 import com.liferay.petra.string.StringBundler;
+import com.liferay.petra.string.StringPool;
 import com.liferay.portal.kernel.model.Group;
 import com.liferay.portal.kernel.service.GroupLocalService;
 import com.liferay.portal.kernel.util.Portal;
+import com.liferay.portal.kernel.util.StringUtil;
 
 import java.util.LinkedHashSet;
 import java.util.Set;
@@ -82,7 +84,10 @@ public class SearchResultsWidgetTemplateMigrator {
 
 		String script = ddmTemplate.getScript();
 
-		if (!script.contains(SearchResultsTemplateScriptRewriter.FIELD_NAME)) {
+		Set<String> fieldNames =
+			_searchResultsTemplateScriptRewriter.getFieldNames(script);
+
+		if (fieldNames.isEmpty()) {
 			return;
 		}
 
@@ -93,7 +98,7 @@ public class SearchResultsWidgetTemplateMigrator {
 				CMSMigrationDDMTemplateUtil.getLabel(ddmTemplate);
 
 		if (!CMSMigrationDDMTemplateUtil.isFreeMarker(ddmTemplate)) {
-			_warnUnsupported(cmsMigrationReport, messagePrefix);
+			_warnUnsupported(cmsMigrationReport, fieldNames, messagePrefix);
 
 			return;
 		}
@@ -114,26 +119,29 @@ public class SearchResultsWidgetTemplateMigrator {
 
 			cmsMigrationReport.addWarning(
 				StringBundler.concat(
-					messagePrefix, " was changed to read the localized title ",
-					"of the object entries moved to the space"));
+					messagePrefix, " was changed to read the localized search ",
+					"fields of the object entries moved to the space"));
 		}
 
-		if (result.isUnsupported()) {
-			_warnUnsupported(cmsMigrationReport, messagePrefix);
+		Set<String> unsupportedFieldNames = result.getUnsupportedFieldNames();
+
+		if (!unsupportedFieldNames.isEmpty()) {
+			_warnUnsupported(
+				cmsMigrationReport, unsupportedFieldNames, messagePrefix);
 		}
 	}
 
 	private void _warnUnsupported(
-		CMSMigrationReport cmsMigrationReport, String messagePrefix) {
+		CMSMigrationReport cmsMigrationReport, Set<String> fieldNames,
+		String messagePrefix) {
 
 		cmsMigrationReport.addWarning(
 			StringBundler.concat(
-				messagePrefix, " references the search field ",
-				SearchResultsTemplateScriptRewriter.FIELD_NAME,
+				messagePrefix, " references ",
+				StringUtil.merge(fieldNames, StringPool.COMMA_AND_SPACE),
 				" in a way that cannot be changed automatically, so review it ",
-				"because the object entries moved to the space are only ",
-				"indexed as ", SearchResultsTemplateScriptRewriter.FIELD_NAME,
-				"_[languageId]"));
+				"because the object entries moved to the space only index ",
+				"these search fields with a language ID suffix"));
 	}
 
 	private final DDMTemplateLocalService _ddmTemplateLocalService;
