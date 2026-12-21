@@ -42,6 +42,7 @@ import com.liferay.cms.migration.web.internal.migration.reference.JournalTemplat
 import com.liferay.cms.migration.web.internal.migration.reference.LayoutReferenceRewriter;
 import com.liferay.cms.migration.web.internal.migration.reference.ModelCallRewriter;
 import com.liferay.cms.migration.web.internal.migration.reference.PortletReferenceRewriter;
+import com.liferay.cms.migration.web.internal.migration.reference.SearchResultsTemplateScriptRewriter;
 import com.liferay.cms.migration.web.internal.migration.reference.ServiceCallRewriter;
 import com.liferay.cms.migration.web.internal.migration.reference.SiteNavigationMenuItemReferenceRewriter;
 import com.liferay.cms.migration.web.internal.migration.reference.WidgetTemplateScriptRewriter;
@@ -51,6 +52,7 @@ import com.liferay.cms.migration.web.internal.migration.structure.StructureEditP
 import com.liferay.cms.migration.web.internal.migration.template.DisplayPageTemplateMigrator;
 import com.liferay.cms.migration.web.internal.migration.template.InformationTemplateGenerator;
 import com.liferay.cms.migration.web.internal.migration.template.JournalTemplateMigrator;
+import com.liferay.cms.migration.web.internal.migration.template.SearchResultsWidgetTemplateMigrator;
 import com.liferay.cms.migration.web.internal.migration.template.WidgetTemplateGenerator;
 import com.liferay.cms.migration.web.internal.migration.template.WidgetTemplateMigrator;
 import com.liferay.cms.migration.web.internal.migration.url.FriendlyURLMapper;
@@ -492,6 +494,9 @@ public class CMSMigrationBackgroundTaskExecutor
 			_objectDefinitionLocalService, objectDefinitionMigrator,
 			_objectEntryLocalService, objectEntryScopeMigrator,
 			_objectFieldLocalService, portletReferenceRewriter,
+			new SearchResultsWidgetTemplateMigrator(
+				_ddmTemplateLocalService, _groupLocalService, _portal,
+				new SearchResultsTemplateScriptRewriter()),
 			siteNavigationMenuItemReferenceRewriter, structureEditPageResetter,
 			widgetTemplateMigrator);
 	}

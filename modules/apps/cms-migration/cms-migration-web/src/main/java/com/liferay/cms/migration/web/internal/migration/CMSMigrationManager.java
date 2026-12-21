@@ -23,6 +23,7 @@ import com.liferay.cms.migration.web.internal.migration.structure.ObjectDefiniti
 import com.liferay.cms.migration.web.internal.migration.structure.StructureEditPageResetter;
 import com.liferay.cms.migration.web.internal.migration.template.DisplayPageTemplateMigrator;
 import com.liferay.cms.migration.web.internal.migration.template.JournalTemplateMigrator;
+import com.liferay.cms.migration.web.internal.migration.template.SearchResultsWidgetTemplateMigrator;
 import com.liferay.cms.migration.web.internal.migration.template.WidgetTemplateMigrator;
 import com.liferay.cms.migration.web.internal.migration.url.FriendlyURLMapper;
 import com.liferay.depot.service.DepotEntryGroupRelLocalService;
@@ -85,6 +86,7 @@ public class CMSMigrationManager {
 		ObjectEntryScopeMigrator objectEntryScopeMigrator,
 		ObjectFieldLocalService objectFieldLocalService,
 		PortletReferenceRewriter portletReferenceRewriter,
+		SearchResultsWidgetTemplateMigrator searchResultsWidgetTemplateMigrator,
 		SiteNavigationMenuItemReferenceRewriter
 			siteNavigationMenuItemReferenceRewriter,
 		StructureEditPageResetter structureEditPageResetter,
@@ -113,6 +115,8 @@ public class CMSMigrationManager {
 		_objectEntryScopeMigrator = objectEntryScopeMigrator;
 		_objectFieldLocalService = objectFieldLocalService;
 		_portletReferenceRewriter = portletReferenceRewriter;
+		_searchResultsWidgetTemplateMigrator =
+			searchResultsWidgetTemplateMigrator;
 		_siteNavigationMenuItemReferenceRewriter =
 			siteNavigationMenuItemReferenceRewriter;
 		_structureEditPageResetter = structureEditPageResetter;
@@ -330,6 +334,10 @@ public class CMSMigrationManager {
 			_widgetTemplateMigrator.getCount());
 
 		_widgetTemplateMigrator.migrate(cmsMigrationContext);
+
+		if (cmsMigrationContext.isMigrateObjectEntries()) {
+			_searchResultsWidgetTemplateMigrator.migrate(cmsMigrationContext);
+		}
 	}
 
 	private void _rewriteContentLinks(CMSMigrationContext cmsMigrationContext) {
@@ -507,6 +515,8 @@ public class CMSMigrationManager {
 	private final ObjectEntryScopeMigrator _objectEntryScopeMigrator;
 	private final ObjectFieldLocalService _objectFieldLocalService;
 	private final PortletReferenceRewriter _portletReferenceRewriter;
+	private final SearchResultsWidgetTemplateMigrator
+		_searchResultsWidgetTemplateMigrator;
 	private final SiteNavigationMenuItemReferenceRewriter
 		_siteNavigationMenuItemReferenceRewriter;
 	private final StructureEditPageResetter _structureEditPageResetter;
