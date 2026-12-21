@@ -5234,8 +5234,8 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 					ddmTemplate.getName(LocaleUtil.getSiteDefault()), " (ID ",
 					ddmTemplate.getTemplateId(), ", key ",
 					ddmTemplate.getTemplateKey(),
-					") was changed to read the localized title of the object ",
-					"entries moved to the space")));
+					") was changed to read the localized search fields of the ",
+					"object entries moved to the space")));
 	}
 
 	@Test
@@ -5862,7 +5862,21 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 		ObjectEntry objectEntry = _addObjectEntry(
 			_group.getGroupId(), "title", title);
 
-		_assertSuccessful(_executeWithObjectEntries(false, StringPool.BLANK));
+		BackgroundTaskResult backgroundTaskResult = _executeWithObjectEntries(
+			false, StringPool.BLANK);
+
+		_assertSuccessful(backgroundTaskResult);
+
+		String statusMessage = backgroundTaskResult.getStatusMessage();
+
+		Assert.assertTrue(
+			statusMessage,
+			statusMessage.contains(
+				StringBundler.concat(
+					"Replaced the field title of the object definition ",
+					_objectDefinition.getName(),
+					" with a localized field and copied its values to the ",
+					"field legacyTitle")));
 
 		ObjectField legacyTitleObjectField =
 			_objectFieldLocalService.getObjectField(
