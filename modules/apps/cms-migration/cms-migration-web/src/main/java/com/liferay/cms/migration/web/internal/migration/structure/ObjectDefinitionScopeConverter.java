@@ -408,6 +408,24 @@ public class ObjectDefinitionScopeConverter {
 		}
 
 		_objectFieldLocalService.deleteObjectField(objectField);
+
+		cmsMigrationContext.getCMSMigrationReport(
+		).addWarning(
+			StringBundler.concat(
+				"Replaced the field ",
+				CMSMigrationConstants.OBJECT_FIELD_NAME_TITLE,
+				" of the object definition ", objectDefinition.getName(),
+				" with a localized field and copied its values to the field ",
+				CMSMigrationConstants.OBJECT_FIELD_NAME_LEGACY_TITLE,
+				", so anything that reads nestedFieldArray.",
+				CMSMigrationConstants.OBJECT_FIELD_NAME_TITLE,
+				".value_keyword or nestedFieldArray.",
+				CMSMigrationConstants.OBJECT_FIELD_NAME_TITLE,
+				".value_text from the search index must read ",
+				"nestedFieldArray.",
+				CMSMigrationConstants.OBJECT_FIELD_NAME_LEGACY_TITLE,
+				" instead")
+		);
 	}
 
 	private void _updateAttachmentObjectFields(
