@@ -5016,6 +5016,14 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 		journalArticle = _journalArticleLocalService.updateJournalArticle(
 			journalArticle);
 
+		AssetEntry assetEntry = _assetEntryLocalService.getEntry(
+			JournalArticle.class.getName(),
+			journalArticle.getResourcePrimKey());
+
+		assetEntry.setPublishDate(displayDate);
+
+		_assetEntryLocalService.updateAssetEntry(assetEntry);
+
 		Layout contentLayout = LayoutTestUtil.addTypeContentLayout(_group);
 
 		FragmentEntryLink fragmentEntryLink =
