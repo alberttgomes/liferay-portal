@@ -5161,6 +5161,84 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 	}
 
 	@Test
+	public void testExecuteWithRewritePagesAndSearchResultsWidgetTemplate()
+		throws Exception {
+
+		String objectFieldName = "a" + RandomTestUtil.randomString();
+
+		_objectDefinition = _publishSiteScopedObjectDefinition(
+			_getTextObjectField(objectFieldName));
+
+		_addObjectEntry(
+			_group.getGroupId(), objectFieldName,
+			RandomTestUtil.randomString());
+
+		DDMTemplate ddmTemplate = _ddmTemplateLocalService.addTemplate(
+			RandomTestUtil.randomString(), TestPropsValues.getUserId(),
+			_group.getGroupId(),
+			_portal.getClassNameId(
+				"com.liferay.portal.search.web.internal.result.display." +
+					"context.SearchResultSummaryDisplayContext"),
+			0, _portal.getClassNameId(PortletDisplayTemplate.class),
+			HashMapBuilder.put(
+				LocaleUtil.getSiteDefault(), RandomTestUtil.randomString()
+			).build(),
+			null, DDMTemplateConstants.TEMPLATE_TYPE_DISPLAY, StringPool.BLANK,
+			TemplateConstants.LANG_TYPE_FTL,
+			StringBundler.concat(
+				"<#list searchResultsPortletDisplayContext.getDocuments() as ",
+				"document>${(document.getField(\"objectEntryTitle\").",
+				"getValue())!\"\"}</#list>"),
+			ServiceContextTestUtil.getServiceContext(_group.getGroupId()));
+
+		BackgroundTaskResult backgroundTaskResult = _execute(
+			HashMapBuilder.<String, Serializable>put(
+				"depotEntryId", _depotEntry.getDepotEntryId()
+			).put(
+				"migrateObjectEntries", true
+			).put(
+				"rewritePages", true
+			).put(
+				"sourceGroupId", _group.getGroupId()
+			).put(
+				"titleObjectFieldNames", objectFieldName
+			).build());
+
+		_assertSuccessful(backgroundTaskResult);
+
+		ddmTemplate = _ddmTemplateLocalService.getDDMTemplate(
+			ddmTemplate.getTemplateId());
+
+		String script = ddmTemplate.getScript();
+
+		Assert.assertTrue(
+			script,
+			script.startsWith(
+				"<#function getSearchDocumentLocalizedValue document " +
+					"fieldName>"));
+		Assert.assertTrue(
+			script,
+			script.endsWith(
+				StringBundler.concat(
+					"<#list searchResultsPortletDisplayContext.getDocuments() ",
+					"as document>${(getSearchDocumentLocalizedValue(document, ",
+					"\"objectEntryTitle\"))!\"\"}</#list>")));
+
+		String statusMessage = backgroundTaskResult.getStatusMessage();
+
+		Assert.assertTrue(
+			statusMessage,
+			statusMessage.contains(
+				StringBundler.concat(
+					"The Search Results widget template ",
+					ddmTemplate.getName(LocaleUtil.getSiteDefault()), " (ID ",
+					ddmTemplate.getTemplateId(), ", key ",
+					ddmTemplate.getTemplateKey(),
+					") was changed to read the localized title of the object ",
+					"entries moved to the space")));
+	}
+
+	@Test
 	public void testExecuteWithRewritePagesAndWebContentWithoutTemplate()
 		throws Exception {
 
