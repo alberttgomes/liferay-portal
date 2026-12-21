@@ -1,0 +1,149 @@
+/**
+ * SPDX-FileCopyrightText: (c) 2026 Liferay, Inc. https://liferay.com
+ * SPDX-License-Identifier: LGPL-2.1-or-later OR LicenseRef-Liferay-DXP-EULA-2.0.0-2023-06
+ */
+
+package com.liferay.cms.migration.web.internal.migration.reference;
+
+import com.liferay.petra.string.StringBundler;
+import com.liferay.portal.kernel.util.StringUtil;
+import com.liferay.portal.test.rule.LiferayUnitTestRule;
+
+import org.junit.Assert;
+import org.junit.Before;
+import org.junit.ClassRule;
+import org.junit.Rule;
+import org.junit.Test;
+
+/**
+ * @author Albert Gomes Cabral
+ */
+public class SearchResultsTemplateScriptRewriterTest {
+
+	@ClassRule
+	@Rule
+	public static final LiferayUnitTestRule liferayUnitTestRule =
+		LiferayUnitTestRule.INSTANCE;
+
+	@Before
+	public void setUp() throws Exception {
+		_searchResultsTemplateScriptRewriter =
+			new SearchResultsTemplateScriptRewriter();
+	}
+
+	@Test
+	public void testRewrite() {
+		String script = StringBundler.concat(
+			"<#list searchResultsPortletDisplayContext.getDocuments() as ",
+			"document><#assign email = (document.getField(\"agency.email\").",
+			"getValue())!\"\" title = (document.getField(",
+			"\"objectEntryTitle\").getValue())!\"\" />",
+			"${document.get(\"objectEntryTitle\")}",
+			"${document.get(locale, 'objectEntryTitle')}",
+			"${entry.document.getField(\"objectEntryTitle\").value}</#list>");
+
+		SearchResultsTemplateScriptRewriter.Result result =
+			_searchResultsTemplateScriptRewriter.rewrite(script);
+
+		Assert.assertFalse(result.isUnsupported());
+
+		String newScript = result.getScript();
+
+		Assert.assertTrue(
+			newScript,
+			newScript.startsWith(
+				"<#function getSearchDocumentLocalizedValue document " +
+					"fieldName>"));
+		Assert.assertTrue(
+			newScript,
+			newScript.endsWith(
+				StringBundler.concat(
+					"<#list searchResultsPortletDisplayContext.getDocuments() ",
+					"as document><#assign email = (document.getField(",
+					"\"agency.email\").getValue())!\"\" title = (",
+					"getSearchDocumentLocalizedValue(document, ",
+					"\"objectEntryTitle\"))!\"\" />",
+					"${getSearchDocumentLocalizedValue(document, ",
+					"\"objectEntryTitle\")}${getSearchDocumentLocalizedValue(",
+					"document, \"objectEntryTitle\")}",
+					"${getSearchDocumentLocalizedValue(entry.document, ",
+					"\"objectEntryTitle\")}</#list>")));
+
+		// The rewritten script is not rewritten again
+
+		result = _searchResultsTemplateScriptRewriter.rewrite(newScript);
+
+		Assert.assertFalse(result.isUnsupported());
+		Assert.assertEquals(newScript, result.getScript());
+
+		Assert.assertEquals(
+			1,
+			StringUtil.count(
+				newScript, "<#function getSearchDocumentLocalizedValue"));
+	}
+
+	@Test
+	public void testRewriteWhenFieldIsNotReferenced() {
+		String script =
+			"<#list entries as entry>${entry.getHighlightedTitle()}</#list>";
+
+		SearchResultsTemplateScriptRewriter.Result result =
+			_searchResultsTemplateScriptRewriter.rewrite(script);
+
+		Assert.assertFalse(result.isUnsupported());
+		Assert.assertEquals(script, result.getScript());
+	}
+
+	@Test
+	public void testRewriteWhenReferenceIsUnsupported() {
+
+		// A reference that cannot be rewritten is reported and left as is
+
+		String script = StringBundler.concat(
+			"<#assign fieldName = \"objectEntryTitle\" />",
+			"${document.get(fieldName)}",
+			"${document.get(\"objectEntryTitle\")}");
+
+		SearchResultsTemplateScriptRewriter.Result result =
+			_searchResultsTemplateScriptRewriter.rewrite(script);
+
+		Assert.assertTrue(result.isUnsupported());
+
+		String newScript = result.getScript();
+
+		Assert.assertTrue(
+			newScript,
+			newScript.endsWith(
+				StringBundler.concat(
+					"<#assign fieldName = \"objectEntryTitle\" />",
+					"${document.get(fieldName)}",
+					"${getSearchDocumentLocalizedValue(document, ",
+					"\"objectEntryTitle\")}")));
+
+		// A receiver that is not a plain variable is not rewritten
+
+		script = "${entry.getDocument().get(\"objectEntryTitle\")}";
+
+		result = _searchResultsTemplateScriptRewriter.rewrite(script);
+
+		Assert.assertTrue(result.isUnsupported());
+		Assert.assertEquals(script, result.getScript());
+	}
+
+	@Test
+	public void testRewriteWhenSquareBracketSyntaxIsUsed() {
+		String script =
+			"[#list documents as document]" +
+				"${document.get(\"objectEntryTitle\")}[/#list]";
+
+		SearchResultsTemplateScriptRewriter.Result result =
+			_searchResultsTemplateScriptRewriter.rewrite(script);
+
+		Assert.assertTrue(result.isUnsupported());
+		Assert.assertEquals(script, result.getScript());
+	}
+
+	private SearchResultsTemplateScriptRewriter
+		_searchResultsTemplateScriptRewriter;
+
+}
