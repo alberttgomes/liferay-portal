@@ -9,6 +9,8 @@ import com.liferay.petra.string.StringBundler;
 import com.liferay.portal.kernel.util.StringUtil;
 import com.liferay.portal.test.rule.LiferayUnitTestRule;
 
+import java.util.Collections;
+
 import org.junit.Assert;
 import org.junit.Before;
 import org.junit.ClassRule;
@@ -40,12 +42,14 @@ public class SearchResultsTemplateScriptRewriterTest {
 			"\"objectEntryTitle\").getValue())!\"\" />",
 			"${document.get(\"objectEntryTitle\")}",
 			"${document.get(locale, 'objectEntryTitle')}",
-			"${entry.document.getField(\"objectEntryTitle\").value}</#list>");
+			"${entry.document.getField(\"objectEntryTitle\").value}",
+			"${document.get(\"objectEntryContent\")}</#list>");
 
 		SearchResultsTemplateScriptRewriter.Result result =
 			_searchResultsTemplateScriptRewriter.rewrite(script);
 
-		Assert.assertFalse(result.isUnsupported());
+		Assert.assertEquals(
+			Collections.emptySet(), result.getUnsupportedFieldNames());
 
 		String newScript = result.getScript();
 
@@ -67,13 +71,15 @@ public class SearchResultsTemplateScriptRewriterTest {
 					"\"objectEntryTitle\")}${getSearchDocumentLocalizedValue(",
 					"document, \"objectEntryTitle\")}",
 					"${getSearchDocumentLocalizedValue(entry.document, ",
-					"\"objectEntryTitle\")}</#list>")));
+					"\"objectEntryTitle\")}${getSearchDocumentLocalizedValue(",
+					"document, \"objectEntryContent\")}</#list>")));
 
 		// The rewritten script is not rewritten again
 
 		result = _searchResultsTemplateScriptRewriter.rewrite(newScript);
 
-		Assert.assertFalse(result.isUnsupported());
+		Assert.assertEquals(
+			Collections.emptySet(), result.getUnsupportedFieldNames());
 		Assert.assertEquals(newScript, result.getScript());
 
 		Assert.assertEquals(
@@ -90,7 +96,8 @@ public class SearchResultsTemplateScriptRewriterTest {
 		SearchResultsTemplateScriptRewriter.Result result =
 			_searchResultsTemplateScriptRewriter.rewrite(script);
 
-		Assert.assertFalse(result.isUnsupported());
+		Assert.assertEquals(
+			Collections.emptySet(), result.getUnsupportedFieldNames());
 		Assert.assertEquals(script, result.getScript());
 	}
 
@@ -107,7 +114,9 @@ public class SearchResultsTemplateScriptRewriterTest {
 		SearchResultsTemplateScriptRewriter.Result result =
 			_searchResultsTemplateScriptRewriter.rewrite(script);
 
-		Assert.assertTrue(result.isUnsupported());
+		Assert.assertEquals(
+			Collections.singleton("objectEntryTitle"),
+			result.getUnsupportedFieldNames());
 
 		String newScript = result.getScript();
 
@@ -126,7 +135,9 @@ public class SearchResultsTemplateScriptRewriterTest {
 
 		result = _searchResultsTemplateScriptRewriter.rewrite(script);
 
-		Assert.assertTrue(result.isUnsupported());
+		Assert.assertEquals(
+			Collections.singleton("objectEntryTitle"),
+			result.getUnsupportedFieldNames());
 		Assert.assertEquals(script, result.getScript());
 	}
 
@@ -139,7 +150,9 @@ public class SearchResultsTemplateScriptRewriterTest {
 		SearchResultsTemplateScriptRewriter.Result result =
 			_searchResultsTemplateScriptRewriter.rewrite(script);
 
-		Assert.assertTrue(result.isUnsupported());
+		Assert.assertEquals(
+			Collections.singleton("objectEntryTitle"),
+			result.getUnsupportedFieldNames());
 		Assert.assertEquals(script, result.getScript());
 	}
 
