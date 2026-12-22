@@ -434,7 +434,7 @@ public class CMSMigrationBackgroundTaskExecutor
 					_objectRelationshipLocalService),
 				_objectEntryFolderLocalService, _objectEntryLocalService,
 				_objectEntryVersionLocalService, _objectFieldLocalService,
-				_objectRelationshipLocalService);
+				_objectRelationshipLocalService, resourcePermissionMigrator);
 
 		FriendlyURLMapper friendlyURLMapper = new FriendlyURLMapper(
 			_dlAppLocalService, _friendlyURLEntryLocalService,
