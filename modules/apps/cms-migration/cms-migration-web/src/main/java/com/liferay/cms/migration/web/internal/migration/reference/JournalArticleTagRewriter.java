@@ -7,6 +7,7 @@ package com.liferay.cms.migration.web.internal.migration.reference;
 
 import com.liferay.petra.string.StringBundler;
 import com.liferay.petra.string.StringPool;
+import com.liferay.portal.kernel.util.GetterUtil;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -27,6 +28,8 @@ public class JournalArticleTagRewriter {
 		"objectDefinition_";
 
 	public static final String KEY_PREFIX_TEMPLATE_NAME = "templateName_";
+
+	public static final String VARIABLE_NAME = "cmsMigrationTemplateEntryIds";
 
 	public Set<String> getTemplateNames(String script) {
 		Set<String> templateNames = new LinkedHashSet<>();
@@ -92,7 +95,7 @@ public class JournalArticleTagRewriter {
 			}
 
 			String templateEntryId = StringBundler.concat(
-				_VARIABLE_NAME, StringPool.OPEN_BRACKET, ddmTemplateKey,
+				VARIABLE_NAME, StringPool.OPEN_BRACKET, ddmTemplateKey,
 				StringPool.CLOSE_BRACKET);
 
 			matcher.appendReplacement(
@@ -119,11 +122,11 @@ public class JournalArticleTagRewriter {
 
 		if (squareBracket) {
 			result._script = StringBundler.concat(
-				"[#assign ", _VARIABLE_NAME, " = ", _TOKEN, " /]\n", sb);
+				"[#assign ", VARIABLE_NAME, " = ", _TOKEN, " /]\n", sb);
 		}
 		else {
 			result._script = StringBundler.concat(
-				"<#assign ", _VARIABLE_NAME, " = ", _TOKEN, " />\n", sb);
+				"<#assign ", VARIABLE_NAME, " = ", _TOKEN, " />\n", sb);
 		}
 
 		return result;
@@ -139,8 +142,18 @@ public class JournalArticleTagRewriter {
 			return script;
 		}
 
-		Map<String, Long> sortedTemplateEntryIds = new TreeMap<>(
-			templateEntryIds);
+		Map<String, Long> sortedTemplateEntryIds = new TreeMap<>();
+
+		Matcher templateEntryIdMatcher = _templateEntryIdPattern.matcher(
+			matcher.group(1));
+
+		while (templateEntryIdMatcher.find()) {
+			sortedTemplateEntryIds.put(
+				templateEntryIdMatcher.group(1),
+				GetterUtil.getLong(templateEntryIdMatcher.group(2)));
+		}
+
+		sortedTemplateEntryIds.putAll(templateEntryIds);
 
 		for (Map.Entry<Long, Long> entry : defaultTemplateEntryIds.entrySet()) {
 			sortedTemplateEntryIds.put(
@@ -467,15 +480,13 @@ public class JournalArticleTagRewriter {
 
 	private static final String _TOKEN = "[$CMS_MIGRATION_TEMPLATE_ENTRY_IDS$]";
 
-	private static final String _VARIABLE_NAME = "cmsMigrationTemplateEntryIds";
-
 	private static final Pattern _articleIdPattern = Pattern.compile(
 		"(.+)\\.(?:articleId|getArticleId\\(\\))");
 	private static final Pattern _assignTagPattern = Pattern.compile(
 		"<#assign\\s+((?:[^>\"']|\"[^\"]*\"|'[^']*')*?)\\s*/?>");
 	private static final Pattern _assignmentPattern = Pattern.compile(
 		StringBundler.concat(
-			"[<\\[]#assign ", _VARIABLE_NAME, " = (", Pattern.quote(_TOKEN),
+			"[<\\[]#assign ", VARIABLE_NAME, " = (", Pattern.quote(_TOKEN),
 			"|\\{[^}]*\\}) /[>\\]]"));
 	private static final Pattern _assignmentStartPattern = Pattern.compile(
 		"(\\w+)\\s*=(?!=)");
@@ -497,6 +508,8 @@ public class JournalArticleTagRewriter {
 			"((?:[^>\"']|\"[^\"]*\"|'[^']*')*?)/>|\\[@liferay_journal\\s*\\[",
 			"\\s*[\"']journal-article[\"']\\s*\\]\\s+",
 			"((?:[^\\]\"']|\"[^\"]*\"|'[^']*')*?)/\\]"));
+	private static final Pattern _templateEntryIdPattern = Pattern.compile(
+		"\"([^\"]*)\": \"(\\d+)\"");
 	private static final Pattern _templateNameKeyPattern = Pattern.compile(
 		"\"" + KEY_PREFIX_TEMPLATE_NAME + "([^\"]*)\"");
 	private static final Pattern _variableNamePattern = Pattern.compile(

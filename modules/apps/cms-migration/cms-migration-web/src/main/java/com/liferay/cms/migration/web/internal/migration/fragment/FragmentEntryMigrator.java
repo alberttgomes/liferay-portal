@@ -27,9 +27,11 @@ import com.liferay.portal.kernel.util.Validator;
 import com.liferay.portal.kernel.workflow.WorkflowConstants;
 
 import java.util.Date;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -120,6 +122,7 @@ public class FragmentEntryMigrator {
 		}
 
 		_descriptions.clear();
+		_htmls.clear();
 	}
 
 	public void registerLayout(Layout layout) {
@@ -130,7 +133,8 @@ public class FragmentEntryMigrator {
 			String html = fragmentEntryLink.getHtml();
 
 			if (fragmentEntryLink.isTypePortlet() || Validator.isNull(html) ||
-				!html.contains("liferay_journal")) {
+				(!html.contains("liferay_journal") &&
+				 !html.contains(JournalArticleTagRewriter.VARIABLE_NAME))) {
 
 				continue;
 			}
@@ -138,6 +142,7 @@ public class FragmentEntryMigrator {
 			_descriptions.put(
 				fragmentEntryLink.getFragmentEntryLinkId(),
 				CMSMigrationLayoutUtil.getDescription(layout));
+			_htmls.put(fragmentEntryLink.getFragmentEntryLinkId(), html);
 		}
 	}
 
@@ -218,9 +223,9 @@ public class FragmentEntryMigrator {
 	}
 
 	private boolean _isPropagated(FragmentEntryLink fragmentEntryLink) {
-		String html = fragmentEntryLink.getHtml();
-
-		return !html.contains("liferay_journal");
+		return !Objects.equals(
+			fragmentEntryLink.getHtml(),
+			_htmls.get(fragmentEntryLink.getFragmentEntryLinkId()));
 	}
 
 	private boolean _isSharedWithOtherSites(FragmentEntry fragmentEntry) {
@@ -355,25 +360,28 @@ public class FragmentEntryMigrator {
 			_modelCallRewriter.rewrite(
 				JournalArticle.class.getName(), entries, result.getScript()));
 
-		if (html.equals(script)) {
-			return null;
-		}
-
-		if (messagePrefix != null) {
+		if (!html.equals(script) && (messagePrefix != null)) {
 			_addWarnings(
 				cmsMigrationContext.getCMSMigrationReport(), entries,
 				messagePrefix, script);
 		}
 
-		return _journalArticleTagRewriter.setTemplateEntryIds(
+		script = _journalArticleTagRewriter.setTemplateEntryIds(
 			cmsMigrationContext.getDefaultTemplateEntryIds(), script,
 			cmsMigrationContext.getTemplateEntryIds());
+
+		if (html.equals(script)) {
+			return null;
+		}
+
+		return script;
 	}
 
 	private final Map<Long, String> _descriptions = new LinkedHashMap<>();
 	private final FragmentEntryLinkLocalService _fragmentEntryLinkLocalService;
 	private final FragmentEntryLocalService _fragmentEntryLocalService;
 	private final GroupLocalService _groupLocalService;
+	private final Map<Long, String> _htmls = new HashMap<>();
 	private final JournalArticleTagRewriter _journalArticleTagRewriter =
 		new JournalArticleTagRewriter();
 	private final ModelCallRewriter _modelCallRewriter;
