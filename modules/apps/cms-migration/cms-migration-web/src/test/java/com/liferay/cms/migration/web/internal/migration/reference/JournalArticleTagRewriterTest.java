@@ -181,6 +181,31 @@ public class JournalArticleTagRewriterTest {
 	}
 
 	@Test
+	public void testRewriteWhenTagIsIndented() {
+		JournalArticleTagRewriter.Result result =
+			_journalArticleTagRewriter.rewrite(
+				StringBundler.concat(
+					"<div>\n\t<@liferay_journal[\"journal-article\"] ",
+					"articleId=article.getArticleId() ddmTemplateKey=\"KEY\" ",
+					"/>\n</div>"));
+
+		Assert.assertEquals(
+			StringBundler.concat(
+				"<#assign cmsMigrationTemplateEntryIds = {} />\n<div>\n\t",
+				"<#if (cmsMigrationTemplateEntryIds[\"KEY\"])??>\n\t\t",
+				"<@liferay_info[\"info-list-basic-list\"]\n\t\t\t",
+				"infoListObjects=[article]\n\t\t\titemRendererKey=\"com.",
+				"liferay.template.internal.info.item.renderer.",
+				"TemplateInfoItemTemplatedRenderer\"\n\t\t\tlistStyleKey=",
+				"\"unstyled\"\n\t\t\ttemplateKey=",
+				"cmsMigrationTemplateEntryIds[\"KEY\"]\n\t\t/>\n\t</#if>\n",
+				"</div>"),
+			_journalArticleTagRewriter.setTemplateEntryIds(
+				Collections.emptyMap(), result.getScript(),
+				Collections.emptyMap()));
+	}
+
+	@Test
 	public void testSetTemplateEntryIdsWhenTheyAreAlreadySet() {
 		Assert.assertEquals(
 			"<#assign cmsMigrationTemplateEntryIds = {\"KEY\": \"2\"} />\n",
