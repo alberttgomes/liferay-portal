@@ -5773,6 +5773,38 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 	}
 
 	@Test
+	public void testExecuteWithSiteScopedObjectDefinitionAndResourcePermissions()
+		throws Exception {
+
+		String objectFieldName = "a" + RandomTestUtil.randomString();
+
+		_objectDefinition = _publishSiteScopedObjectDefinition(
+			_getTextObjectField(objectFieldName));
+
+		ObjectEntry objectEntry = _addObjectEntry(
+			_group.getGroupId(), objectFieldName,
+			RandomTestUtil.randomString());
+
+		Role guestRole = _roleLocalService.getRole(
+			_group.getCompanyId(), RoleConstants.GUEST);
+
+		_setResourcePermissions(
+			objectEntry.getModelClassName(), objectEntry.getObjectEntryId(),
+			guestRole, ActionKeys.VIEW);
+
+		_role = RoleTestUtil.addRole(RoleConstants.TYPE_REGULAR);
+
+		_setResourcePermissions(
+			objectEntry.getModelClassName(), objectEntry.getObjectEntryId(),
+			_role, ActionKeys.VIEW);
+
+		_assertSuccessful(_executeWithObjectEntries(false, objectFieldName));
+
+		Assert.assertTrue(_hasViewResourcePermission(objectEntry, guestRole));
+		Assert.assertTrue(_hasViewResourcePermission(objectEntry, _role));
+	}
+
+	@Test
 	public void testExecuteWithSiteScopedObjectDefinitionAndTitleObjectField()
 		throws Exception {
 
