@@ -4713,6 +4713,50 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 	}
 
 	@Test
+	public void testExecuteWithRewritePagesAndFragmentRenderingWebContentWhenFragmentIsAlreadyRewritten()
+		throws Exception {
+
+		JournalArticle journalArticle = JournalTestUtil.addArticle(
+			_group.getGroupId(),
+			JournalFolderConstants.DEFAULT_PARENT_FOLDER_ID);
+
+		Layout layout = LayoutTestUtil.addTypeContentLayout(_group);
+
+		FragmentEntryLink fragmentEntryLink =
+			_fragmentEntryLinkLocalService.addFragmentEntryLink(
+				null, TestPropsValues.getUserId(), _group.getGroupId(), null,
+				null, null,
+				_segmentsExperienceLocalService.
+					fetchDefaultSegmentsExperienceId(layout.getPlid()),
+				layout.getPlid(), StringPool.BLANK,
+				StringBundler.concat(
+					"[#assign cmsMigrationTemplateEntryIds = {} /]\n",
+					"[#list collectionObjectList as item][#if (",
+					"cmsMigrationTemplateEntryIds[\"",
+					journalArticle.getDDMTemplateKey(), "\"])??]",
+					"[@liferay_info[\"info-list-basic-list\"] ",
+					"infoListObjects=[item] templateKey=",
+					"cmsMigrationTemplateEntryIds[\"",
+					journalArticle.getDDMTemplateKey(), "\"] /][/#if][/#list]"),
+				StringPool.BLANK, StringPool.BLANK, StringPool.BLANK,
+				RandomTestUtil.randomString(), 0, null,
+				FragmentConstants.TYPE_COMPONENT,
+				ServiceContextTestUtil.getServiceContext(_group.getGroupId()));
+
+		_assertSuccessful(_execute(_group.getGroupId(), true));
+
+		fragmentEntryLink = _fragmentEntryLinkLocalService.getFragmentEntryLink(
+			fragmentEntryLink.getFragmentEntryLinkId());
+
+		String html = fragmentEntryLink.getHtml();
+
+		Assert.assertTrue(
+			html,
+			html.contains(
+				"\"" + journalArticle.getDDMTemplateKey() + "\": \""));
+	}
+
+	@Test
 	public void testExecuteWithRewritePagesAndFragmentRenderingWebContentWhenFragmentIsSharedWithOtherSites()
 		throws Exception {
 

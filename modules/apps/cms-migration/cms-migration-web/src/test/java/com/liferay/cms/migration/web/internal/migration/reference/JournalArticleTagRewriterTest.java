@@ -189,6 +189,25 @@ public class JournalArticleTagRewriterTest {
 				HashMapBuilder.put(
 					"KEY", 2L
 				).build()));
+
+		String script = _journalArticleTagRewriter.setTemplateEntryIds(
+			Collections.emptyMap(),
+			"[#assign cmsMigrationTemplateEntryIds = {} /]\n",
+			HashMapBuilder.put(
+				"KEY1", 1L
+			).build());
+
+		Assert.assertEquals(
+			"[#assign cmsMigrationTemplateEntryIds = {\"KEY1\": \"1\"} /]\n",
+			script);
+		Assert.assertEquals(
+			"[#assign cmsMigrationTemplateEntryIds = {\"KEY1\": \"1\", " +
+				"\"KEY2\": \"2\"} /]\n",
+			_journalArticleTagRewriter.setTemplateEntryIds(
+				Collections.emptyMap(), script,
+				HashMapBuilder.put(
+					"KEY2", 2L
+				).build()));
 	}
 
 	private static final String _ATTRIBUTES = StringBundler.concat(
