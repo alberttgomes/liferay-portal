@@ -13,6 +13,7 @@ import com.liferay.cms.migration.web.internal.migration.entry.AssetCategoryFilte
 import com.liferay.cms.migration.web.internal.migration.entry.AssetVocabularyGroupRelWriter;
 import com.liferay.cms.migration.web.internal.migration.entry.AttachmentCopier;
 import com.liferay.cms.migration.web.internal.migration.entry.LocalizedValuesUtil;
+import com.liferay.cms.migration.web.internal.migration.entry.ResourcePermissionMigrator;
 import com.liferay.cms.migration.web.internal.migration.structure.ObjectDefinitionScopeConverter;
 import com.liferay.document.library.kernel.model.DLFileEntry;
 import com.liferay.document.library.kernel.service.DLAppLocalService;
@@ -101,7 +102,8 @@ public class ObjectEntryScopeMigrator {
 		ObjectEntryLocalService objectEntryLocalService,
 		ObjectEntryVersionLocalService objectEntryVersionLocalService,
 		ObjectFieldLocalService objectFieldLocalService,
-		ObjectRelationshipLocalService objectRelationshipLocalService) {
+		ObjectRelationshipLocalService objectRelationshipLocalService,
+		ResourcePermissionMigrator resourcePermissionMigrator) {
 
 		_assetCategoryFilter = assetCategoryFilter;
 		_assetEntryLocalService = assetEntryLocalService;
@@ -115,6 +117,7 @@ public class ObjectEntryScopeMigrator {
 		_objectEntryVersionLocalService = objectEntryVersionLocalService;
 		_objectFieldLocalService = objectFieldLocalService;
 		_objectRelationshipLocalService = objectRelationshipLocalService;
+		_resourcePermissionMigrator = resourcePermissionMigrator;
 	}
 
 	public long getCount(CMSMigrationContext cmsMigrationContext) {
@@ -660,9 +663,17 @@ public class ObjectEntryScopeMigrator {
 
 		serviceContext.setModifiedDate(modifiedDate);
 
-		_objectEntryLocalService.moveObjectEntry(
-			cmsMigrationContext.getUserId(), objectEntry.getObjectEntryId(),
-			objectEntryFolderId, values, serviceContext);
+		Map<Long, Set<String>> roleIdsToActionIds =
+			_resourcePermissionMigrator.getRoleIdsToActionIds(
+				objectDefinition.getClassName(), objectEntry.getObjectEntryId(),
+				cmsMigrationContext.getCompanyId(), objectDefinition);
+
+		_resourcePermissionMigrator.migrate(
+			cmsMigrationContext, objectDefinition,
+			_objectEntryLocalService.moveObjectEntry(
+				cmsMigrationContext.getUserId(), objectEntry.getObjectEntryId(),
+				objectEntryFolderId, values, serviceContext),
+			roleIdsToActionIds);
 	}
 
 	private void _putAttachmentValues(
@@ -817,5 +828,6 @@ public class ObjectEntryScopeMigrator {
 	private final ObjectFieldLocalService _objectFieldLocalService;
 	private final ObjectRelationshipLocalService
 		_objectRelationshipLocalService;
+	private final ResourcePermissionMigrator _resourcePermissionMigrator;
 
 }

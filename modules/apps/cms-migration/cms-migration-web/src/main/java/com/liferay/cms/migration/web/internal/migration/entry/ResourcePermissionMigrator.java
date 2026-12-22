@@ -41,25 +41,59 @@ public class ResourcePermissionMigrator {
 		_roleLocalService = roleLocalService;
 	}
 
-	public void migrate(
-			CMSMigrationContext cmsMigrationContext, String className,
-			long classPK, ObjectDefinition objectDefinition,
-			ObjectEntry objectEntry)
+	public Map<Long, Set<String>> getRoleIdsToActionIds(
+			String className, long classPK, long companyId,
+			ObjectDefinition objectDefinition)
 		throws PortalException {
+
+		Map<Long, Set<String>> roleIdsToActionIds = new HashMap<>();
 
 		List<String> actionIds = ListUtil.filter(
 			ResourceActionsUtil.getModelResourceActions(className),
 			ResourceActionsUtil.getModelResourceActions(
 				objectDefinition.getClassName())::contains);
 
-		long companyId = cmsMigrationContext.getCompanyId();
+		Map<Long, Set<String>> availableRoleIdsToActionIds =
+			_resourcePermissionLocalService.
+				getAvailableResourcePermissionActionIds(
+					companyId, className, ResourceConstants.SCOPE_INDIVIDUAL,
+					String.valueOf(classPK), actionIds);
 
 		Role ownerRole = _getRole(companyId, RoleConstants.OWNER);
 
-		Map<Long, Set<String>> roleIdsToActionIds = _getRoleIdsToActionIds(
-			actionIds, className, classPK, companyId, ownerRole.getRoleId());
+		for (Map.Entry<Long, Set<String>> entry :
+				availableRoleIdsToActionIds.entrySet()) {
 
-		Role guestRole = _getRole(companyId, RoleConstants.GUEST);
+			if (entry.getKey() != ownerRole.getRoleId()) {
+				_putSupportedActionIds(
+					actionIds, entry.getValue(), entry.getKey(),
+					roleIdsToActionIds);
+			}
+		}
+
+		return roleIdsToActionIds;
+	}
+
+	public void migrate(
+			CMSMigrationContext cmsMigrationContext,
+			ObjectDefinition objectDefinition, ObjectEntry objectEntry,
+			Map<Long, Set<String>> roleIdsToActionIds)
+		throws PortalException {
+
+		_setResourcePermissions(
+			cmsMigrationContext, objectDefinition, objectEntry, new HashMap<>(),
+			roleIdsToActionIds);
+	}
+
+	public void migrate(
+			CMSMigrationContext cmsMigrationContext, String className,
+			long classPK, ObjectDefinition objectDefinition,
+			ObjectEntry objectEntry)
+		throws PortalException {
+
+		long companyId = cmsMigrationContext.getCompanyId();
+
+		Role ownerRole = _getRole(companyId, RoleConstants.OWNER);
 
 		Map<Long, String[]> objectEntryRoleIdsToActionIds = new HashMap<>();
 
@@ -75,6 +109,64 @@ public class ResourcePermissionMigrator {
 					resourcePermission.getRoleId(), new String[0]);
 			}
 		}
+
+		_setResourcePermissions(
+			cmsMigrationContext, objectDefinition, objectEntry,
+			objectEntryRoleIdsToActionIds,
+			getRoleIdsToActionIds(
+				className, classPK, companyId, objectDefinition));
+	}
+
+	private Role _getObjectEntryRole(Role role) throws PortalException {
+		if ((role.getType() == RoleConstants.TYPE_DEPOT) ||
+			(role.getType() == RoleConstants.TYPE_REGULAR)) {
+
+			return role;
+		}
+
+		String depotRoleName = _depotRoleNames.get(role.getName());
+
+		if (depotRoleName == null) {
+			return null;
+		}
+
+		return _getRole(role.getCompanyId(), depotRoleName);
+	}
+
+	private Role _getRole(long companyId, String name) throws PortalException {
+		Role role = _roles.get(name);
+
+		if (role == null) {
+			role = _roleLocalService.getRole(companyId, name);
+
+			_roles.put(name, role);
+		}
+
+		return role;
+	}
+
+	private void _putSupportedActionIds(
+		List<String> actionIds, Collection<String> roleActionIds, long roleId,
+		Map<Long, Set<String>> roleIdsToActionIds) {
+
+		Set<String> supportedRoleActionIds = new HashSet<>(roleActionIds);
+
+		supportedRoleActionIds.retainAll(actionIds);
+
+		if (!supportedRoleActionIds.isEmpty()) {
+			roleIdsToActionIds.put(roleId, supportedRoleActionIds);
+		}
+	}
+
+	private void _setResourcePermissions(
+			CMSMigrationContext cmsMigrationContext,
+			ObjectDefinition objectDefinition, ObjectEntry objectEntry,
+			Map<Long, String[]> objectEntryRoleIdsToActionIds,
+			Map<Long, Set<String>> roleIdsToActionIds)
+		throws PortalException {
+
+		Role guestRole = _getRole(
+			cmsMigrationContext.getCompanyId(), RoleConstants.GUEST);
 
 		for (Map.Entry<Long, Set<String>> entry :
 				roleIdsToActionIds.entrySet()) {
@@ -110,75 +202,10 @@ public class ResourcePermissionMigrator {
 		}
 
 		_resourcePermissionLocalService.setResourcePermissions(
-			companyId, objectDefinition.getClassName(),
-			ResourceConstants.SCOPE_INDIVIDUAL, primKey,
+			cmsMigrationContext.getCompanyId(), objectDefinition.getClassName(),
+			ResourceConstants.SCOPE_INDIVIDUAL,
+			String.valueOf(objectEntry.getHeadObjectEntryId()),
 			objectEntryRoleIdsToActionIds);
-	}
-
-	private Role _getObjectEntryRole(Role role) throws PortalException {
-		if ((role.getType() == RoleConstants.TYPE_DEPOT) ||
-			(role.getType() == RoleConstants.TYPE_REGULAR)) {
-
-			return role;
-		}
-
-		String depotRoleName = _depotRoleNames.get(role.getName());
-
-		if (depotRoleName == null) {
-			return null;
-		}
-
-		return _getRole(role.getCompanyId(), depotRoleName);
-	}
-
-	private Role _getRole(long companyId, String name) throws PortalException {
-		Role role = _roles.get(name);
-
-		if (role == null) {
-			role = _roleLocalService.getRole(companyId, name);
-
-			_roles.put(name, role);
-		}
-
-		return role;
-	}
-
-	private Map<Long, Set<String>> _getRoleIdsToActionIds(
-		List<String> actionIds, String className, long classPK, long companyId,
-		long ownerRoleId) {
-
-		Map<Long, Set<String>> roleIdsToActionIds = new HashMap<>();
-
-		Map<Long, Set<String>> availableRoleIdsToActionIds =
-			_resourcePermissionLocalService.
-				getAvailableResourcePermissionActionIds(
-					companyId, className, ResourceConstants.SCOPE_INDIVIDUAL,
-					String.valueOf(classPK), actionIds);
-
-		for (Map.Entry<Long, Set<String>> entry :
-				availableRoleIdsToActionIds.entrySet()) {
-
-			if (entry.getKey() != ownerRoleId) {
-				_putSupportedActionIds(
-					actionIds, entry.getValue(), entry.getKey(),
-					roleIdsToActionIds);
-			}
-		}
-
-		return roleIdsToActionIds;
-	}
-
-	private void _putSupportedActionIds(
-		List<String> actionIds, Collection<String> roleActionIds, long roleId,
-		Map<Long, Set<String>> roleIdsToActionIds) {
-
-		Set<String> supportedRoleActionIds = new HashSet<>(roleActionIds);
-
-		supportedRoleActionIds.retainAll(actionIds);
-
-		if (!supportedRoleActionIds.isEmpty()) {
-			roleIdsToActionIds.put(roleId, supportedRoleActionIds);
-		}
 	}
 
 	private static final Map<String, String> _depotRoleNames =
