@@ -5,9 +5,11 @@
 
 package com.liferay.cms.migration.web.internal.migration.reference;
 
+import com.liferay.petra.string.CharPool;
 import com.liferay.petra.string.StringBundler;
 import com.liferay.petra.string.StringPool;
 import com.liferay.portal.kernel.util.GetterUtil;
+import com.liferay.portal.kernel.util.StringUtil;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -101,10 +103,9 @@ public class JournalArticleTagRewriter {
 			matcher.appendReplacement(
 				sb,
 				Matcher.quoteReplacement(
-					String.valueOf(
-						_getTagSB(
-							entry, matcher.group(1) == null,
-							templateEntryId))));
+					_getTag(
+						entry, _getIndent(script, matcher.start()),
+						matcher.group(1) == null, templateEntryId)));
 
 			result._entries.add(entry);
 			result._rewritten = true;
@@ -284,37 +285,54 @@ public class JournalArticleTagRewriter {
 		return starts;
 	}
 
-	private StringBundler _getTagSB(
-		String entry, boolean squareBracket, String templateEntryId) {
+	private String _getIndent(String script, int start) {
+		int x = script.lastIndexOf(CharPool.NEW_LINE, start) + 1;
+
+		int y = x;
+
+		while ((y < start) &&
+			   ((script.charAt(y) == CharPool.SPACE) ||
+				(script.charAt(y) == CharPool.TAB))) {
+
+			y++;
+		}
+
+		return script.substring(x, y);
+	}
+
+	private String _getTag(
+		String entry, String indent, boolean squareBracket,
+		String templateEntryId) {
 
 		StringBundler sb = new StringBundler(10);
 
 		if (squareBracket) {
 			sb.append("[#if (");
 			sb.append(templateEntryId);
-			sb.append(")??][@liferay_info[\"info-list-basic-list\"] ");
+			sb.append(")??]\n\t[@liferay_info[\"info-list-basic-list\"]");
 		}
 		else {
 			sb.append("<#if (");
 			sb.append(templateEntryId);
-			sb.append(")??><@liferay_info[\"info-list-basic-list\"] ");
+			sb.append(")??>\n\t<@liferay_info[\"info-list-basic-list\"]");
 		}
 
-		sb.append("infoListObjects=[");
+		sb.append("\n\t\tinfoListObjects=[");
 		sb.append(entry);
-		sb.append("] itemRendererKey=\"com.liferay.template.internal.info.");
-		sb.append("item.renderer.TemplateInfoItemTemplatedRenderer\" ");
-		sb.append("listStyleKey=\"unstyled\" templateKey=");
+		sb.append("]\n\t\titemRendererKey=\"com.liferay.template.internal.");
+		sb.append("info.item.renderer.TemplateInfoItemTemplatedRenderer\"");
+		sb.append("\n\t\tlistStyleKey=\"unstyled\"\n\t\ttemplateKey=");
 		sb.append(templateEntryId);
 
 		if (squareBracket) {
-			sb.append(" /][/#if]");
+			sb.append("\n\t/]\n[/#if]");
 		}
 		else {
-			sb.append(" /></#if>");
+			sb.append("\n\t/>\n</#if>");
 		}
 
-		return sb;
+		return StringUtil.replace(
+			sb.toString(), CharPool.NEW_LINE, StringPool.NEW_LINE + indent);
 	}
 
 	private StringBundler _getTemplateEntryIdsSB(

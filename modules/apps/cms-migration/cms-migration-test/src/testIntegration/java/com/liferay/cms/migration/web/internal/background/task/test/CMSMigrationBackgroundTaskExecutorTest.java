@@ -4544,9 +4544,9 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 			html.contains(
 				StringBundler.concat(
 					"[#if (cmsMigrationTemplateEntryIds[\"",
-					journalArticle.getDDMTemplateKey(), "\"])??]",
-					"[@liferay_info[\"info-list-basic-list\"] ",
-					"infoListObjects=[item] ")));
+					journalArticle.getDDMTemplateKey(), "\"])??]\n\t",
+					"[@liferay_info[\"info-list-basic-list\"]\n\t\t",
+					"infoListObjects=[item]\n")));
 		Assert.assertFalse(html, html.contains("liferay_journal"));
 	}
 

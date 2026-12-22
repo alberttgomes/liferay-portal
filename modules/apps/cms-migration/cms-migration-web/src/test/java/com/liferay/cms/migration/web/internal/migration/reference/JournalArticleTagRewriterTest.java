@@ -43,9 +43,9 @@ public class JournalArticleTagRewriterTest {
 				"<#assign cmsMigrationTemplateEntryIds = {\"KEY\": \"2\", ",
 				"\"objectDefinition_1\": \"3\"} />\n<div><#if ",
 				"(cmsMigrationTemplateEntryIds[templateKey])??>", _TAG,
-				"infoListObjects=[objectEntry] ", _ATTRIBUTES,
-				"templateKey=cmsMigrationTemplateEntryIds[templateKey] />",
-				"</#if></div>"),
+				"infoListObjects=[objectEntry]", _ATTRIBUTES,
+				"templateKey=cmsMigrationTemplateEntryIds[templateKey]\n\t/>",
+				"\n</#if></div>"),
 			_journalArticleTagRewriter.setTemplateEntryIds(
 				HashMapBuilder.put(
 					1L, 3L
@@ -87,9 +87,9 @@ public class JournalArticleTagRewriterTest {
 				"Card\": \"2\"} />\n<#assign rn=randomNamespace>\n<#assign ",
 				"templateKey = \"templateName_Card\" />\n<#list entries as ",
 				"curEntry><#if (cmsMigrationTemplateEntryIds[templateKey])??>",
-				_TAG, "infoListObjects=[objectEntry] ", _ATTRIBUTES,
-				"templateKey=cmsMigrationTemplateEntryIds[templateKey] />",
-				"</#if></#list>${rn}"),
+				_TAG, "infoListObjects=[objectEntry]", _ATTRIBUTES,
+				"templateKey=cmsMigrationTemplateEntryIds[templateKey]\n\t/>",
+				"\n</#if></#list>${rn}"),
 			_journalArticleTagRewriter.setTemplateEntryIds(
 				Collections.emptyMap(), result.getScript(),
 				HashMapBuilder.put(
@@ -132,8 +132,8 @@ public class JournalArticleTagRewriterTest {
 		Assert.assertEquals(
 			StringBundler.concat(
 				"<#assign cmsMigrationTemplateEntryIds = {} />\n<#if (",
-				templateEntryId, ")??>", _TAG, "infoListObjects=[article] ",
-				_ATTRIBUTES, "templateKey=", templateEntryId, " /></#if>"),
+				templateEntryId, ")??>", _TAG, "infoListObjects=[article]",
+				_ATTRIBUTES, "templateKey=", templateEntryId, "\n\t/>\n</#if>"),
 			_journalArticleTagRewriter.setTemplateEntryIds(
 				Collections.emptyMap(), result.getScript(),
 				Collections.emptyMap()));
@@ -154,10 +154,11 @@ public class JournalArticleTagRewriterTest {
 		String script = StringBundler.concat(
 			"[#assign cmsMigrationTemplateEntryIds = {\"KEY\": \"2\"} /]\n",
 			"[#list collectionObjectList as item][#if (",
-			"cmsMigrationTemplateEntryIds[\"KEY\"])??]",
-			"[@liferay_info[\"info-list-basic-list\"] infoListObjects=[item] ",
-			_ATTRIBUTES, "templateKey=cmsMigrationTemplateEntryIds[\"KEY\"] /]",
-			"[/#if][/#list]");
+			"cmsMigrationTemplateEntryIds[\"KEY\"])??]\n\t",
+			"[@liferay_info[\"info-list-basic-list\"]\n\t\tinfoListObjects=",
+			"[item]", _ATTRIBUTES,
+			"templateKey=cmsMigrationTemplateEntryIds[\"KEY\"]\n\t/]\n[/#if]",
+			"[/#list]");
 
 		Assert.assertEquals(
 			script,
@@ -211,11 +212,12 @@ public class JournalArticleTagRewriterTest {
 	}
 
 	private static final String _ATTRIBUTES = StringBundler.concat(
-		"itemRendererKey=\"com.liferay.template.internal.info.item.renderer.",
-		"TemplateInfoItemTemplatedRenderer\" listStyleKey=\"unstyled\" ");
+		"\n\t\titemRendererKey=\"com.liferay.template.internal.info.item.",
+		"renderer.TemplateInfoItemTemplatedRenderer\"\n\t\tlistStyleKey=",
+		"\"unstyled\"\n\t\t");
 
 	private static final String _TAG =
-		"<@liferay_info[\"info-list-basic-list\"] ";
+		"\n\t<@liferay_info[\"info-list-basic-list\"]\n\t\t";
 
 	private final JournalArticleTagRewriter _journalArticleTagRewriter =
 		new JournalArticleTagRewriter();
