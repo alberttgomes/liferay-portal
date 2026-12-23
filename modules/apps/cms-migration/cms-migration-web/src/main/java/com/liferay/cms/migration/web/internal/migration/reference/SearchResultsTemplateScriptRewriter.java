@@ -76,9 +76,19 @@ public class SearchResultsTemplateScriptRewriter {
 		}
 
 		if (!newScript.contains("<#function " + _FUNCTION_NAME)) {
-			newScript = StringBundler.concat(
-				_getSearchDocumentLocalizedValueFunction, StringPool.NEW_LINE,
+			Matcher ftlDirectiveMatcher = _ftlDirectivePattern.matcher(
 				newScript);
+
+			int index = 0;
+
+			if (ftlDirectiveMatcher.find()) {
+				index = ftlDirectiveMatcher.end();
+			}
+
+			newScript = StringBundler.concat(
+				newScript.substring(0, index),
+				_getSearchDocumentLocalizedValueFunction, StringPool.NEW_LINE,
+				newScript.substring(index));
 		}
 
 		result._script = newScript;
@@ -114,6 +124,8 @@ public class SearchResultsTemplateScriptRewriter {
 	private static final String _REGEX_RECEIVER =
 		"(?<![\\w.])((?:\\w+\\.)*\\w+)";
 
+	private static final Pattern _ftlDirectivePattern = Pattern.compile(
+		"^\\s*(?:<#--.*?-->\\s*)*<#ftl\\b[^>]*>", Pattern.DOTALL);
 	private static final Pattern _functionCallPattern = Pattern.compile(
 		StringBundler.concat(
 			_FUNCTION_NAME, "\\(\\s*[\\w.]+\\s*,\\s*", _REGEX_FIELD_NAME,
