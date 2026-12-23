@@ -102,6 +102,37 @@ public class SearchResultsTemplateScriptRewriterTest {
 	}
 
 	@Test
+	public void testRewriteWhenFtlDirectiveIsUsed() {
+		String ftlDirective =
+			"<#-- Search results -->\n<#ftl strip_whitespace=true>";
+
+		SearchResultsTemplateScriptRewriter.Result result =
+			_searchResultsTemplateScriptRewriter.rewrite(
+				ftlDirective + "\n${document.get(\"objectEntryTitle\")}");
+
+		Assert.assertEquals(
+			Collections.emptySet(), result.getUnsupportedFieldNames());
+
+		String newScript = result.getScript();
+
+		Assert.assertTrue(
+			newScript,
+			newScript.startsWith(
+				ftlDirective +
+					"<#function getSearchDocumentLocalizedValue document " +
+						"fieldName>"));
+		Assert.assertTrue(
+			newScript,
+			newScript.endsWith(
+				"\n${getSearchDocumentLocalizedValue(document, " +
+					"\"objectEntryTitle\")}"));
+
+		result = _searchResultsTemplateScriptRewriter.rewrite(newScript);
+
+		Assert.assertEquals(newScript, result.getScript());
+	}
+
+	@Test
 	public void testRewriteWhenReferenceIsUnsupported() {
 
 		// A reference that cannot be rewritten is reported and left as is
